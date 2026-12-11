@@ -46,3 +46,10 @@ Contacts merge, email cleanup, vault, cloud sync, accounts, ads, analytics SDKs.
 - First scan of 20k photos: results stream within 2 s; full similarity pass in background, battery-aware.
 - Never delete without the OS confirmation; never touch hidden/locked albums.
 - 60 fps swipe on mid-range Android; Dynamic Type / font scale; VoiceOver/TalkBack; reduce-motion respected.
+
+## Added after the competitor study (Dec 2026)
+- **Videos:** look-alike/duplicate videos by comparing key frames; every video plays in review before delete.
+- **Small batches:** review groups capped at 50 items; never a single "delete 20,000" prompt.
+- **Bursts and selfies:** bursts collapse to the best frame; selfies get their own pile.
+- **On This Day:** daily deck from this date in past years, streak, home-screen widget.
+- **Out of scope on purpose:** contacts/email cleaning, photo vault, charging animations, speed tests.

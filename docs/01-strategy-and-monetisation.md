@@ -36,16 +36,31 @@ Chosen by Srikar on 2026-12-11 for biggest audience + easiest build.
 ## Plans
 | | Free | Roomy Pro |
 |---|---|---|
-| Price (US) | $0 | $4.99/mo · $19.99/yr (3-day trial) · $39.99 lifetime |
+| Price (India) | ₹0 | ₹99/mo · ₹499/yr (7-day trial) · ₹999 lifetime |
+| Price (US) | $0 | $4.99/mo · $19.99/yr (7-day trial) · $39.99 lifetime |
 | Full scan + storage breakdown | yes | yes |
 | Swipe review (all photos, On This Day) | unlimited | unlimited |
-| Manual delete | unlimited | unlimited |
-| Smart cleanup (similar/duplicates with best-shot pick, blurry, expired screenshots) | 20 groups/day | unlimited |
+| Manual delete (no wait timers, never paywalled) | unlimited | unlimited |
+| Smart cleanup (similar/duplicates with best-shot pick, blurry, bursts, video look-alikes, expired screenshots) | 20 groups/day | unlimited |
 | Video compression, Live Photo → still | 3 / day | unlimited |
 | Storage Recap share card, streaks, widget | yes | yes + themes |
 | Alternate app icons, themes | – | yes |
+| Family Sharing (up to 6) | – | yearly + lifetime |
 
-Regional pricing via store tiers (India ≈ ₹149/mo, ₹699/yr, ₹1,499 lifetime). No weekly plan at launch.
+India prices are set by hand (not auto-converted): ₹99/mo is below Spotify ₹139 and Netflix mobile ₹149;
+₹499/yr (≈ ₹42/mo) is the hero plan. Apple's price includes 18% GST. 7-day trials convert better in South Asia
+than 3-day ones (appsops.store). India launch intro offer: first year ₹299. No weekly plan, ever.
+
+## Competitors (App Store, Dec 2026)
+| | Rating | Weekly | Yearly (US) | India | Top complaint |
+|---|---|---|---|---|---|
+| Cleanup (Codeway) | 4.6 / 782K | $5.95–$11.99 | $29.99 | ₹199–₹1,199/wk, ₹1,299/yr | weekly price, huge groups, crashes |
+| Swipewipe (MWM) | 4.7 / 105K | $3.99–$9.99 | $29.99 | ₹99–₹999/wk, ₹2,349/yr | growing free-tier wait timers |
+| Smart Cleaner (Skyrocket) | 4.4 / 10K | $3.99–$4.99 | $19.99 | – | misses screenshots/duplicates |
+| Cleaner Kit (BPMobile) | 4.4 / 356K | yes | – | – | no video preview before delete |
+
+Roomy answers each: no weekly plans, no timers, review in groups of ≤50 with full photo/video preview,
+system delete dialog (Recently Deleted keeps 30 days), no vault/charging/speed-test gimmicks.
 Paywall shown after the first scan ("You can free 8.4 GB"), with a clear close button; never blocks deleting.
 
 ## Illustrative numbers (not a forecast)

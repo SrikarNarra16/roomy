@@ -1,0 +1,109 @@
+import Photos
+import UIKit
+import RoomyCore
+
+/// Thin, testable wrapper over PhotoKit. Reads the library, reads sizes, deletes through the system dialog.
+/// Hidden assets are never fetched, so Roomy can't suggest them.
+enum PhotoLibrary {
+    static var status: PHAuthorizationStatus { PHPhotoLibrary.authorizationStatus(for: .readWrite) }
+
+    static func requestAccess() async -> PHAuthorizationStatus {
+        await PHPhotoLibrary.requestAuthorization(for: .readWrite)
+    }
+
+    /// All visible photos and videos, newest first.
+    static func fetchAll() -> PHFetchResult<PHAsset> {
+        let options = PHFetchOptions()
+        options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
+        options.includeHiddenAssets = false
+        options.predicate = NSPredicate(format: "mediaType == %d || mediaType == %d",
+                                        PHAssetMediaType.image.rawValue, PHAssetMediaType.video.rawValue)
+        return PHAsset.fetchAssets(with: options)
+    }
+
+    static func assets(withIds ids: [String]) -> [PHAsset] {
+        let result = PHAsset.fetchAssets(withLocalIdentifiers: ids, options: nil)
+        var byId: [String: PHAsset] = [:]
+        result.enumerateObjects { a, _, _ in byId[a.localIdentifier] = a }
+        return ids.compactMap { byId[$0] } // keep caller's order
+    }
+
+    /// File sizes from the asset's resources. `fileSize` is read through key-value coding because PhotoKit has
+    /// no public size API; when it is missing we estimate from pixels so the UI still shows something honest ("about").
+    static func sizes(of asset: PHAsset) -> (total: Int64, pairedVideo: Int64) {
+        var total: Int64 = 0, paired: Int64 = 0
+        for r in PHAssetResource.assetResources(for: asset) {
+            let size = (r.value(forKey: "fileSize") as? NSNumber)?.int64Value ?? 0
+            switch r.type {
+            case .photo, .video, .fullSizePhoto, .fullSizeVideo:
+                total += size
+            case .pairedVideo, .fullSizePairedVideo:
+                total += size; paired = max(paired, size)
+            default:
+                break // adjustment data and thumbnails are tiny; skipping keeps edited photos from double counting
+            }
+        }
+        if total == 0 {
+            total = asset.mediaType == .video
+                ? Int64(asset.duration * 1_500_000) // ~12 Mbps
+                : Int64(Double(asset.pixelWidth * asset.pixelHeight) * 0.35) // typical HEIC bytes per pixel
+        }
+        return (total, paired)
+    }
+
+    static func mediaItem(for asset: PHAsset, keepForever: Set<String>) -> MediaItem {
+        let s = sizes(of: asset)
+        return MediaItem(
+            id: asset.localIdentifier,
+            kind: asset.mediaType == .video ? .video : .photo,
+            bytes: s.total,
+            createdAt: Int64((asset.creationDate ?? .distantPast).timeIntervalSince1970),
+            width: asset.pixelWidth, height: asset.pixelHeight,
+            durationSec: asset.duration,
+            isFavorite: asset.isFavorite,
+            isScreenshot: asset.mediaSubtypes.contains(.photoScreenshot),
+            isLivePhoto: asset.mediaSubtypes.contains(.photoLive),
+            livePhotoVideoBytes: s.pairedVideo,
+            isHidden: asset.isHidden,
+            keepForever: keepForever.contains(asset.localIdentifier),
+            latitude: asset.location?.coordinate.latitude,
+            longitude: asset.location?.coordinate.longitude
+        )
+    }
+
+    /// Deletes through PhotoKit, which shows the system confirmation. Items go to Recently Deleted for 30 days.
+    /// Returns false if the person cancelled the system dialog.
+    static func delete(ids: [String]) async -> Bool {
+        let assets = PHAsset.fetchAssets(withLocalIdentifiers: ids, options: nil)
+        guard assets.count > 0 else { return true }
+        do {
+            try await PHPhotoLibrary.shared().performChanges {
+                PHAssetChangeRequest.deleteAssets(assets)
+            }
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    static func setFavorite(_ id: String, _ favorite: Bool) async {
+        guard let asset = assets(withIds: [id]).first else { return }
+        try? await PHPhotoLibrary.shared().performChanges {
+            PHAssetChangeRequest(for: asset).isFavorite = favorite
+        }
+    }
+}
+
+/// Device storage, as Settings reports it.
+struct DeviceStorage: Equatable {
+    var total: Int64
+    var available: Int64
+    var used: Int64 { max(total - available, 0) }
+
+    static func current() -> DeviceStorage {
+        let url = URL(fileURLWithPath: NSHomeDirectory())
+        let v = try? url.resourceValues(forKeys: [.volumeTotalCapacityKey, .volumeAvailableCapacityForImportantUsageKey])
+        return DeviceStorage(total: Int64(v?.volumeTotalCapacity ?? 0),
+                             available: v?.volumeAvailableCapacityForImportantUsage ?? 0)
+    }
+}
