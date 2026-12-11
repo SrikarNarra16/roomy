@@ -23,6 +23,9 @@ struct MediaPreview: View {
                 } else {
                     AssetImage(id: id, contentMode: .fit)
                 }
+                #if DEBUG
+                WhyFlaggedCard(lines: model.explain(id))
+                #endif
             }
             .toolbarBackground(.visible, for: .navigationBar)
             .toolbarColorScheme(.dark, for: .navigationBar)
@@ -67,6 +70,37 @@ struct MediaPreview: View {
         p.play()
     }
 }
+
+#if DEBUG
+/// Test builds only: why Roomy suggested this item, with the numbers and limits behind it, so a test on a
+/// real phone can say exactly which rule was wrong. Tap to fold it away.
+private struct WhyFlaggedCard: View {
+    let lines: [String]
+    @State private var open = true
+
+    var body: some View {
+        VStack {
+            Spacer()
+            if !lines.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    Label("Why Roomy suggested this", systemImage: "ladybug")
+                        .font(.caption.weight(.semibold))
+                    if open {
+                        ForEach(lines, id: \.self) { Text($0).font(.caption2.monospaced()) }
+                    }
+                }
+                .foregroundStyle(.white)
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(.black.opacity(0.7), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .padding()
+                .onTapGesture { open.toggle() }
+                .textSelection(.enabled)
+            }
+        }
+    }
+}
+#endif
 
 /// A square thumbnail. Selected items get a small tick, like Photos. When a pile arrives pre-picked,
 /// the items you untick dim so it's clear they're staying.

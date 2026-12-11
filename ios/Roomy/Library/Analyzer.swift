@@ -6,20 +6,27 @@ import RoomyCore
 
 /// On-device image analysis with Apple's Vision framework. Nothing here touches the network.
 enum Analyzer {
-    /// A small, local copy of the image. iCloud-only originals are skipped rather than downloaded.
+    /// A small, local copy of the image. Nothing is downloaded from iCloud: when the original isn't on the
+    /// phone, Photos' own small preview is used instead, and blur isn't judged from it.
     static func loadImage(_ asset: PHAsset, maxSide: CGFloat) -> CGImage? {
-        let options = PHImageRequestOptions()
-        options.isSynchronous = true
-        options.deliveryMode = .highQualityFormat
-        options.resizeMode = .fast
-        options.isNetworkAccessAllowed = false
-        var out: CGImage?
-        PHImageManager.default().requestImage(for: asset, targetSize: CGSize(width: maxSide, height: maxSide),
-                                              contentMode: .aspectFit, options: options) { image, _ in
-            out = image?.cgImage
+        func request(_ mode: PHImageRequestOptionsDeliveryMode) -> CGImage? {
+            let options = PHImageRequestOptions()
+            options.isSynchronous = true
+            options.deliveryMode = mode
+            options.resizeMode = .fast
+            options.isNetworkAccessAllowed = false
+            var out: CGImage?
+            PHImageManager.default().requestImage(for: asset, targetSize: CGSize(width: maxSide, height: maxSide),
+                                                  contentMode: .aspectFit, options: options) { image, _ in
+                out = image?.cgImage
+            }
+            return out
         }
-        return out
+        return request(.highQualityFormat) ?? request(.fastFormat)
     }
+
+    /// Below this long edge the image is a small preview, too small to judge blur fairly.
+    static let minSideForBlur = 320
 
     /// 8-bit grayscale copy with the long edge at most `maxSide` pixels.
     static func gray(_ image: CGImage, maxSide: Int = 512) -> (pixels: [Int], width: Int, height: Int)? {
@@ -62,6 +69,9 @@ enum Analyzer {
             let sharpness = Blur.laplacianVariance(g.pixels, width: g.width, height: g.height)
             let brightness = Double(g.pixels.reduce(0, +)) / Double(g.pixels.count) / 255
             var analysis = Analysis(sharpness: sharpness, brightness: brightness)
+            analysis.sharpestArea = Blur.sharpestArea(g.pixels, width: g.width, height: g.height)
+            analysis.highlights = Blur.highlights(g.pixels)
+            analysis.lowRes = max(image.width, image.height) < minSideForBlur
 
             var requests: [VNRequest] = []
             let featureRequest = VNGenerateImageFeaturePrintRequest()

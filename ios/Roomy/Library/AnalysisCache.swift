@@ -3,13 +3,20 @@ import RoomyCore
 
 /// What Roomy learned about one photo or video. Computed once on the phone and cached, never uploaded.
 struct Analysis: Codable, Sendable {
-    static let currentVersion = 1
+    /// Bumped when what we measure changes, so old caches are rebuilt rather than misread.
+    static let currentVersion = 2
 
     var version = Analysis.currentVersion
     /// Variance of the Laplacian on a 512px grayscale copy.
     var sharpness: Double
     /// Mean brightness, 0...1.
     var brightness: Double
+    /// Laplacian variance of the sharpest of 16 areas, so a sharp subject on a soft background counts as sharp.
+    var sharpestArea: Double?
+    /// Share of very bright pixels: light sources that mark a night shot rather than a pocket shot.
+    var highlights: Double?
+    /// True when only a small preview was on the phone (the original is in iCloud). Too small to judge blur.
+    var lowRes: Bool?
     /// Apple's on-device aesthetics score mapped to 0...1 (iOS 18+ only).
     var aesthetics: Double?
     /// Apple marks receipts, documents and the like as "utility" images.

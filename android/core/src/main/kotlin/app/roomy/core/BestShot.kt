@@ -49,6 +49,49 @@ object Blur {
     fun isBlurry(s: QualitySignals) = s.sharpness < BLURRY_BELOW
     fun isAccidental(s: QualitySignals) = (s.brightness ?: 1.0) < DARK_BELOW
 
+    /** A sharp subject on a soft background counts as sharp. */
+    const val SHARPEST_AREA_BELOW = 120.0
+    /** Shots the platform's aesthetics model likes are never called blurry or dark. */
+    const val GOOD_LOOKING_AT_LEAST = 0.6
+    /** Night shots have light sources; pocket shots don't. */
+    const val NIGHT_HIGHLIGHTS_AT_LEAST = 0.002
+    const val HIGHLIGHT_LEVEL = 200
+
+    /** Same rules as iOS: missing signals never make a photo look worse. */
+    fun isBlurry(sharpness: Double, sharpestArea: Double?, aesthetics: Double?): Boolean {
+        if (sharpness >= BLURRY_BELOW) return false
+        if (sharpestArea != null && sharpestArea >= SHARPEST_AREA_BELOW) return false
+        if (aesthetics != null && aesthetics >= GOOD_LOOKING_AT_LEAST) return false
+        return true
+    }
+
+    fun isAccidentallyDark(brightness: Double, highlights: Double?): Boolean {
+        if (brightness >= DARK_BELOW) return false
+        if (highlights != null && highlights >= NIGHT_HIGHLIGHTS_AT_LEAST) return false
+        return true
+    }
+
+    /** Laplacian variance of the sharpest cell in a grid x grid split. */
+    fun sharpestArea(gray: IntArray, width: Int, height: Int, grid: Int = 4): Double {
+        require(gray.size == width * height) { "Bad image size" }
+        val cw = width / grid; val ch = height / grid
+        if (cw < 3 || ch < 3) return laplacianVariance(gray, width, height)
+        var best = 0.0
+        for (gy in 0 until grid) for (gx in 0 until grid) {
+            val cell = IntArray(cw * ch)
+            for (y in 0 until ch) {
+                val row = (gy * ch + y) * width + gx * cw
+                for (x in 0 until cw) cell[y * cw + x] = gray[row + x]
+            }
+            best = maxOf(best, laplacianVariance(cell, cw, ch))
+        }
+        return best
+    }
+
+    /** Share of very bright pixels. */
+    fun highlights(gray: IntArray): Double =
+        if (gray.isEmpty()) 0.0 else gray.count { it >= HIGHLIGHT_LEVEL }.toDouble() / gray.size
+
     /** Variance of the 4-neighbour Laplacian over a grayscale image (values 0..255), border pixels skipped. */
     fun laplacianVariance(gray: IntArray, width: Int, height: Int): Double {
         require(gray.size == width * height && width >= 3 && height >= 3) { "Bad image size" }

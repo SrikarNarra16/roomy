@@ -51,9 +51,60 @@ public enum BestShot {
 public enum Blur {
     public static let blurryBelow = 60.0
     public static let darkBelow = 0.06
+    /// A photo only counts as blurry when even its sharpest area is soft. A sharp subject in front of a
+    /// soft background (portrait mode, sky, fog, snow) has one crisp tile and is never flagged.
+    public static let sharpestAreaBelow = 120.0
+    /// Apple's aesthetics score (iOS 18+) at or above this means the shot looks deliberate, blur or not.
+    public static let goodLookingAtLeast = 0.6
+    /// A dark photo with real light sources in it (street lamps, fireworks, the moon) is a night shot,
+    /// not a pocket shot. Pocket shots have almost no bright pixels.
+    public static let nightHighlightsAtLeast = 0.002
+    /// Bright enough to count as a light source, on a 0...255 scale.
+    public static let highlightLevel = 200
 
     public static func isBlurry(_ s: QualitySignals) -> Bool { s.sharpness < blurryBelow }
     public static func isAccidental(_ s: QualitySignals) -> Bool { (s.brightness ?? 1) < darkBelow }
+
+    /// The rule Roomy uses: soft overall, soft everywhere, and not a shot Apple's model rates as good.
+    /// Missing signals never make a photo look worse.
+    public static func isBlurry(sharpness: Double, sharpestArea: Double?, aesthetics: Double?) -> Bool {
+        guard sharpness < blurryBelow else { return false }
+        if let sharpestArea, sharpestArea >= sharpestAreaBelow { return false }
+        if let aesthetics, aesthetics >= goodLookingAtLeast { return false }
+        return true
+    }
+
+    /// Nearly black and without light sources: a photo taken by accident in a pocket or bag.
+    public static func isAccidentallyDark(brightness: Double, highlights: Double?) -> Bool {
+        guard brightness < darkBelow else { return false }
+        if let highlights, highlights >= nightHighlightsAtLeast { return false }
+        return true
+    }
+
+    /// Laplacian variance of the sharpest cell in a `grid` x `grid` split of the image.
+    public static func sharpestArea(_ gray: [Int], width: Int, height: Int, grid: Int = 4) -> Double {
+        precondition(gray.count == width * height, "Bad image size")
+        let cw = width / grid, ch = height / grid
+        guard cw >= 3, ch >= 3 else { return laplacianVariance(gray, width: width, height: height) }
+        var best = 0.0
+        for gy in 0..<grid {
+            for gx in 0..<grid {
+                var cell = [Int](repeating: 0, count: cw * ch)
+                for y in 0..<ch {
+                    let row = (gy * ch + y) * width + gx * cw
+                    for x in 0..<cw { cell[y * cw + x] = gray[row + x] }
+                }
+                best = max(best, laplacianVariance(cell, width: cw, height: ch))
+            }
+        }
+        return best
+    }
+
+    /// Share of pixels at or above `highlightLevel`.
+    public static func highlights(_ gray: [Int]) -> Double {
+        guard !gray.isEmpty else { return 0 }
+        return Double(gray.reduce(0) { $0 + ($1 >= highlightLevel ? 1 : 0) }) / Double(gray.count)
+    }
 
     /// Variance of the 4-neighbour Laplacian over a grayscale image (0...255), border pixels skipped.
     public static func laplacianVariance(_ gray: [Int], width: Int, height: Int) -> Double {

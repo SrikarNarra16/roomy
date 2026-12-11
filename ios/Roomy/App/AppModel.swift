@@ -144,6 +144,30 @@ final class AppModel {
         scan(force: true)
     }
 
+    #if DEBUG
+    /// Test builds only: every reason the last scan had for suggesting this item.
+    func explain(_ id: String) -> [String] {
+        guard let item = result.items[id] else { return ["Not in the last scan"] }
+        var lines: [String] = []
+        let piles = result.piles.filter { $0.value.itemIds.contains(id) }.map { "\($0.key)" }.sorted()
+        if !piles.isEmpty { lines.append("Piles: " + piles.joined(separator: ", ")) }
+        if let reason = result.reasons[id] { lines.append(reason) }
+        if item.isScreenshot {
+            let kind = result.screenshotKinds[id].map { " Text reads as: \($0.rawValue)." } ?? ""
+            lines.append("Photos marks this as a screenshot." + kind)
+        }
+        if item.kind == .video {
+            lines.append("Video, \(Format.bytes(item.bytes)), \(Int(item.durationSec))s long")
+        }
+        if item.isLivePhoto {
+            lines.append("Live Photo, moving part \(Format.bytes(item.livePhotoVideoBytes))")
+        }
+        if result.selfieIds.contains(id) { lines.append("In Photos' Selfies album") }
+        if keepForever.contains(id) { lines.append("Kept forever, so never suggested") }
+        return piles.isEmpty && result.reasons[id] == nil ? [] : lines
+    }
+    #endif
+
     private func recordCleanup(freed: Int64, removed: Set<String>) {
         result.remove(removed)
         storage = DeviceStorage.current()

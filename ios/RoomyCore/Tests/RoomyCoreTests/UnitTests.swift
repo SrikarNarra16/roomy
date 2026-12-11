@@ -53,4 +53,29 @@ final class UnitTests: XCTestCase {
         XCTAssertEqual(r.busiestDay, "2026-01-01"); XCTAssertEqual(r.busiestDayCount, 2)
         XCTAssertEqual(r.topMonths, [1, 2]); XCTAssertEqual(r.placesVisited, 1); XCTAssertEqual(r.selfiesOrFrontCamera, 1)
     }
+
+    func testBlurRulesFavourKeepingPhotos() {
+        // Soft overall but with a crisp area: a portrait or a sky shot, kept.
+        XCTAssertFalse(Blur.isBlurry(sharpness: 30, sharpestArea: 400, aesthetics: nil))
+        // Soft everywhere and rated poorly: flagged.
+        XCTAssertTrue(Blur.isBlurry(sharpness: 30, sharpestArea: 50, aesthetics: 0.3))
+        // Soft everywhere but Apple's model likes it: kept.
+        XCTAssertFalse(Blur.isBlurry(sharpness: 30, sharpestArea: 50, aesthetics: 0.7))
+        XCTAssertFalse(Blur.isBlurry(sharpness: 200, sharpestArea: nil, aesthetics: nil))
+    }
+
+    func testDarkRuleKeepsNightShots() {
+        XCTAssertTrue(Blur.isAccidentallyDark(brightness: 0.02, highlights: 0))
+        XCTAssertFalse(Blur.isAccidentallyDark(brightness: 0.04, highlights: 0.01))
+        XCTAssertFalse(Blur.isAccidentallyDark(brightness: 0.3, highlights: 0))
+    }
+
+    func testSharpestAreaFindsASmallSharpSubject() {
+        // 40x40 flat grey with a 10x10 checkerboard in one corner.
+        var g = [Int](repeating: 128, count: 1600)
+        for y in 0..<10 { for x in 0..<10 { g[y * 40 + x] = (x + y) % 2 == 0 ? 0 : 255 } }
+        XCTAssertLessThan(Blur.laplacianVariance(g, width: 40, height: 40), Blur.sharpestArea(g, width: 40, height: 40))
+        XCTAssertGreaterThanOrEqual(Blur.sharpestArea(g, width: 40, height: 40), Blur.sharpestAreaBelow)
+        XCTAssertEqual(Blur.highlights([0, 255, 255, 10]), 0.5)
+    }
 }

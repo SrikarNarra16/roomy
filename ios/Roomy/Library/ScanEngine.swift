@@ -24,6 +24,11 @@ struct ScanResult: Sendable {
     var screenshotKinds: [String: ScreenshotRules.Kind] = [:]
     var libraryBytes: Int64 = 0
     var selfieIds: Set<String> = []
+    /// Why each suggested item was suggested, in plain words with the numbers and limits behind it.
+    /// Shown in test builds so a real-phone test can say exactly what went wrong.
+    var reasons: [String: String] = [:]
+    /// Photos Roomy couldn't look at because neither the original nor a preview was on the phone.
+    var unreadable = 0
 
     var reclaimableBytes: Int64 { Piles.total(PileKind.allCases.compactMap { piles[$0] }) }
 
@@ -36,6 +41,7 @@ struct ScanResult: Sendable {
         }
         orderedIds.removeAll { ids.contains($0) }
         selfieIds.subtract(ids)
+        for id in ids { reasons.removeValue(forKey: id) }
         groups = groups.compactMap { g in
             let keep = g.ids.filter { !ids.contains($0) }
             guard keep.count >= 2, !ids.contains(g.keepId) else { return nil }
@@ -128,6 +134,8 @@ struct ScanEngine {
                 if let raw = a.screenshotKind, let kind = ScreenshotRules.Kind(rawValue: raw), kind != .none {
                     result.screenshotKinds[item.id] = kind
                 }
+            } else if isPhoto {
+                result.unreadable += 1
             }
             if i % 300 == 299 {
                 Self.buildQualityPiles(&result, analyses: analyses)
@@ -139,10 +147,13 @@ struct ScanEngine {
         // 4. Group look-alikes and bursts and pick the best shot in each.
         update(ScanProgress(stage: .grouping, fraction: 0.88, partial: result))
         var groups: [SimilarGroup] = []
+        var reasons = result.reasons
+        let byId = result.items
         groups += group(all.filter { photoCandidates.contains($0.id) }, kind: .photos, gap: Self.photoGapSec,
-                        analyses: analyses, items: result.items)
+                        analyses: analyses, items: byId, reasons: &reasons)
         groups += group(all.filter { videoCandidates.contains($0.id) }, kind: .videos, gap: Self.videoGapSec,
-                        analyses: analyses, items: result.items)
+                        analyses: analyses, items: byId, reasons: &reasons)
+        result.reasons = reasons
         groups += await bursts(ordered, result: &result)
         result.groups = groups.sorted { $0.reclaimableBytes > $1.reclaimableBytes }
         result.piles[.similar] = Pile(kind: .similar, itemIds: result.groups.flatMap(\.deleteIds),
@@ -165,7 +176,11 @@ struct ScanEngine {
         guard let basic = Analyzer.basic(asset, wantFeature: wantFeature, wantFaces: wantFaces,
                                          isScreenshot: item.isScreenshot) else { return nil }
         var analysis = basic.0
-        if wantFaces, let a = await Analyzer.aesthetics(basic.1) {
+        // Apple's aesthetics model is slower, so it runs for look-alikes (to pick the best shot) and for
+        // photos that would otherwise be called blurry or dark (so a good-looking shot is never suggested).
+        let mightBeFlagged = !item.isScreenshot
+            && (Self.blurReason(analysis, item: item) != nil || Self.darkReason(analysis) != nil)
+        if wantFaces || mightBeFlagged, let a = await Analyzer.aesthetics(basic.1) {
             analysis.aesthetics = a.score
             analysis.isUtility = a.isUtility
         }
@@ -173,12 +188,36 @@ struct ScanEngine {
         return analysis
     }
 
+    /// Why a photo would be called blurry, or nil if it wouldn't. Favours keeping: any missing signal,
+    /// a sharp area, a good aesthetics score, or a preview too small to judge all mean "not blurry".
+    static func blurReason(_ a: Analysis, item: MediaItem) -> String? {
+        guard a.lowRes != true, a.version >= 2,
+              Blur.isBlurry(sharpness: a.sharpness, sharpestArea: a.sharpestArea, aesthetics: a.aesthetics) else { return nil }
+        var parts = ["Blurry: sharpness \(Int(a.sharpness)) (flagged under \(Int(Blur.blurryBelow)))",
+                     "sharpest area \(Int(a.sharpestArea ?? 0)) (flagged under \(Int(Blur.sharpestAreaBelow)))"]
+        if let s = a.aesthetics { parts.append(String(format: "Apple look score %.2f (kept at %.2f or more)", s, Blur.goodLookingAtLeast)) }
+        return parts.joined(separator: ", ")
+    }
+
+    /// Why a photo would be called an accidental dark shot, or nil.
+    static func darkReason(_ a: Analysis) -> String? {
+        guard a.version >= 2, Blur.isAccidentallyDark(brightness: a.brightness, highlights: a.highlights) else { return nil }
+        if let s = a.aesthetics, s >= Blur.goodLookingAtLeast { return nil }
+        return String(format: "Very dark: brightness %.1f%% (flagged under %.0f%%), bright spots %.2f%% (night shots have %.1f%% or more)",
+                      a.brightness * 100, Blur.darkBelow * 100, (a.highlights ?? 0) * 100, Blur.nightHighlightsAtLeast * 100)
+    }
+
     private static func buildQualityPiles(_ result: inout ScanResult, analyses: [String: Analysis]) {
+        var found: [String: String] = [:]
+        let items = result.items
         let blurry = result.orderedIds.compactMap { id -> MediaItem? in
-            guard let m = result.items[id], m.kind == .photo, !m.isProtected, !m.isScreenshot,
-                  let a = analyses[id], Blur.isBlurry(a.signals) || Blur.isAccidental(a.signals) else { return nil }
+            guard let m = items[id], m.kind == .photo, !m.isProtected, !m.isScreenshot,
+                  let a = analyses[id], !a.isUtility,
+                  let reason = darkReason(a) ?? blurReason(a, item: m) else { return nil }
+            found[id] = reason
             return m
         }
+        result.reasons.merge(found) { _, new in new }
         result.piles[.blurry] = Pile(kind: .blurry, itemIds: blurry.map(\.id), reclaimableBytes: blurry.reduce(0) { $0 + $1.bytes })
         let now = Int64(Date().timeIntervalSince1970)
         let expired = result.orderedIds.compactMap { id -> MediaItem? in
@@ -191,30 +230,60 @@ struct ScanEngine {
     }
 
     private func group(_ items: [MediaItem], kind: SimilarGroup.Kind, gap: Int64,
-                       analyses: [String: Analysis], items byId: [String: MediaItem]) -> [SimilarGroup] {
+                       analyses: [String: Analysis], items byId: [String: MediaItem],
+                       reasons: inout [String: String]) -> [SimilarGroup] {
         var vectors: [String: [Float]] = [:]
         var hashes: [String: UInt64] = [:]
         for m in items {
             vectors[m.id] = analyses[m.id]?.featureVector
             hashes[m.id] = analyses[m.id]?.dhash
         }
-        let clusters = clusterSimilar(items.map { Clusterable(id: $0.id, createdAt: $0.createdAt) }, maxGapSec: gap) { a, b in
+        /// How alike two shots are, in words, or nil if they don't count as look-alikes.
+        func likeness(_ a: String, _ b: String) -> String? {
             if kind == .videos, let ma = byId[a], let mb = byId[b] {
                 let longer = max(ma.durationSec, mb.durationSec), shorter = min(ma.durationSec, mb.durationSec)
-                if longer > 0, shorter / longer < 0.85 { return false }
+                if longer > 0, shorter / longer < 0.85 { return nil }
             }
             // Vision's feature print when both shots have one; otherwise the simpler difference hash.
             if let va = vectors[a], let vb = vectors[b], va.count == vb.count, !va.isEmpty {
-                return cosineDistance(va, vb) < Self.similarThreshold
+                let d = cosineDistance(va, vb)
+                return d < Self.similarThreshold
+                    ? String(format: "Vision distance %.3f (look-alike under %.2f)", d, Self.similarThreshold) : nil
             }
             if let ha = hashes[a], let hb = hashes[b] {
-                return hamming(ha, hb) <= Self.hashThreshold
+                let d = hamming(ha, hb)
+                return d <= Self.hashThreshold ? "Picture hash \(d) bits apart (look-alike at \(Self.hashThreshold) or fewer)" : nil
             }
-            return false
+            return nil
         }
-        return clusters.flatMap { $0.chunked(Self.maxGroupSize) }.compactMap {
-            makeGroup($0, kind: kind, analyses: analyses, items: byId)
+        let clusters = clusterSimilar(items.map { Clusterable(id: $0.id, createdAt: $0.createdAt) }, maxGapSec: gap) {
+            likeness($0, $1) != nil
         }
+        var groups: [SimilarGroup] = []
+        for chunk in clusters.flatMap({ $0.chunked(Self.maxGroupSize) }) {
+            // Clusters link A to C through B even when A and C differ. Only suggest deleting shots that look
+            // like the one being kept; the rest get another try as a group of their own.
+            var remaining = chunk
+            while remaining.count >= 2 {
+                guard let g = makeGroup(remaining, kind: kind, analyses: analyses, items: byId) else { break }
+                let close = g.deleteIds.filter { likeness(g.keepId, $0) != nil }
+                if close.isEmpty {
+                    remaining.removeAll { $0 == g.keepId }
+                    continue
+                }
+                let members = Set(close + [g.keepId])
+                groups.append(SimilarGroup(id: g.id, kind: g.kind, ids: g.ids.filter { members.contains($0) },
+                                           keepId: g.keepId, deleteIds: close,
+                                           reclaimableBytes: close.reduce(0) { $0 + (byId[$1]?.bytes ?? 0) }))
+                for id in close {
+                    let seconds = abs((byId[id]?.createdAt ?? 0) - (byId[g.keepId]?.createdAt ?? 0))
+                    let sharp = analyses[id].map { String(format: ", sharpness %.0f vs %.0f for the kept shot", $0.sharpness, analyses[g.keepId]?.sharpness ?? 0) } ?? ""
+                    reasons[id] = "Look-alike of the kept shot, \(seconds)s apart. " + (likeness(g.keepId, id) ?? "") + sharp
+                }
+                remaining.removeAll { members.contains($0) }
+            }
+        }
+        return groups
     }
 
     private func makeGroup(_ ids: [String], kind: SimilarGroup.Kind, analyses: [String: Analysis],
