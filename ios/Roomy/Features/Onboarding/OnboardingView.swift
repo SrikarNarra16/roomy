@@ -102,6 +102,7 @@ struct PageDots: View {
             }
         }
         .animation(.roomySpring, value: current)
+        .onChange(of: current) { _, _ in Haptics.tick() }
         .accessibilityHidden(true)
     }
 }

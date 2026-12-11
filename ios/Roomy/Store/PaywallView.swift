@@ -15,6 +15,7 @@ struct PaywallView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @State private var selectedId = Store.yearly
+    @State private var infoPage: InfoPage?
 
     private var store: Store { model.store }
 
@@ -50,7 +51,11 @@ struct PaywallView: View {
                             PlanRow(product: product, selected: product.id == selectedId,
                                     badge: product.id == Store.yearly ? savingBadge : nil,
                                     trial: product.id == Store.yearly ? trialText(product) : nil)
-                                .onTapGesture { selectedId = product.id }
+                                .onTapGesture {
+                                    guard selectedId != product.id else { return }
+                                    withAnimation(.roomySnappy) { selectedId = product.id }
+                                    Haptics.tick()
+                                }
                         }
                     }
                 }
@@ -66,8 +71,8 @@ struct PaywallView: View {
 
                 HStack(spacing: Spacing.l) {
                     Button("Restore") { Task { await store.restore() } }
-                    Button("Terms") { openURL(AppLinks.terms) }
-                    Button("Privacy") { openURL(AppLinks.privacy) }
+                    Button("Terms") { infoPage = .terms }
+                    Button("Privacy") { infoPage = .privacy }
                 }
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(Color.roomyMuted)
@@ -75,6 +80,7 @@ struct PaywallView: View {
             .padding(Spacing.l)
         }
         .background(Color.roomyCanvas.ignoresSafeArea())
+        .sheet(item: $infoPage) { InfoSheet(page: $0) }
         .alert("Roomy Pro", isPresented: Binding(get: { store.message != nil }, set: { if !$0 { store.message = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(store.message ?? "") }

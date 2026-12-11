@@ -144,6 +144,7 @@ struct PileReviewView: View {
             done = FreedSummary(bytes: saved, count: removed.count)
         } catch {
             errorText = error.localizedDescription
+            Haptics.warning()
         }
     }
 

@@ -12,11 +12,9 @@ struct PrimaryButton: View {
     var kind: RoomyButtonKind = .accent
     let action: () -> Void
     @Environment(\.isEnabled) private var isEnabled
-    @State private var taps = 0
-    @AppStorage("haptics") private var hapticsOn = true
 
     var body: some View {
-        Button { taps += 1; action() } label: {
+        Button(action: action) {
             HStack(spacing: Spacing.s) {
                 if let systemImage { Image(systemName: systemImage).font(.body.weight(.semibold)) }
                 Text(title).lineLimit(1).minimumScaleFactor(0.8)
@@ -29,7 +27,6 @@ struct PrimaryButton: View {
             .contentShape(Capsule())
         }
         .buttonStyle(PressableStyle())
-        .sensoryFeedback(.impact(weight: .light), trigger: taps) { _, _ in hapticsOn }
     }
 
     private var fill: Color { kind == .destructive ? .roomyDanger : .roomyAccentFill }
@@ -127,11 +124,18 @@ struct CircleIconButton: View {
 
 /// Scales down slightly while pressed.
 struct PressableStyle: ButtonStyle {
+    /// Big surfaces like cards sink less than small buttons, so the press reads the same size to the eye.
+    var scale: CGFloat = 0.97
+    var haptic = true
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
-            .opacity(configuration.isPressed ? 0.9 : 1)
-            .animation(.roomySpring, value: configuration.isPressed)
+            .scaleEffect(configuration.isPressed ? scale : 1)
+            .brightness(configuration.isPressed ? -0.02 : 0)
+            .animation(configuration.isPressed ? .roomySnappy : .roomySpring, value: configuration.isPressed)
+            .onChange(of: configuration.isPressed) { _, pressed in
+                if pressed && haptic { Haptics.press() }
+            }
     }
 }
 

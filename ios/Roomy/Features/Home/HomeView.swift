@@ -22,6 +22,11 @@ extension PileKind {
         }
     }
 
+    /// A one-line name for the home tiles, so all six line up.
+    var shortTitle: String {
+        self == .expiredScreenshots ? "Old screenshots" : title
+    }
+
     /// One outlined SF Symbol family, so every tile reads the same.
     var icon: String {
         switch self {
@@ -53,53 +58,27 @@ struct HomeView: View {
     @State private var path: [Route] = []
     @State private var showSettings = false
     @State private var showPaywall = false
+    @State private var appeared = false
+    @State private var scrollY: CGFloat = 0
+    @Namespace private var zoom
+
+    private var collapsed: Bool { scrollY < -36 }
 
     var body: some View {
         NavigationStack(path: $path) {
-            ScrollView {
-                VStack(spacing: Spacing.m) {
-                    HomeHeader(streak: model.currentStreak) { showSettings = true }
-                    if model.access == .limited { LimitedAccessCard() }
-                    HeroCard()
-                    MemoriesCard(ids: model.onThisDayIds) {
-                        path.append(model.onThisDayCount > 0 ? .deck(.onThisDay) : .months)
-                    }
-
-                    SectionHeader(title: "Clean up")
-                    pilesGrid
-
-                    SectionHeader(title: "Look back")
-                    Card(padding: 0) {
-                        VStack(spacing: 0) {
-                            RowLink(systemImage: "clock.arrow.circlepath", title: "Time Machine",
-                                    subtitle: "Swipe through any month or year") { path.append(.months) }
-                            RowDivider()
-                            RowLink(systemImage: "gift", title: "Your \(String(year)) in photos",
-                                    subtitle: "Your year, wrapped") { path.append(.wrapped) }
-                        }
-                    }
-
-                    if !model.isPro {
-                        Card(padding: 0) {
-                            RowLink(systemImage: "sparkles", title: "Roomy Pro",
-                                    subtitle: "\(model.remaining(.smartGroup)) of \(Quota.freeSmartGroupsPerDay) free smart picks left today",
-                                    trailing: "See plans") { showPaywall = true }
-                        }
-                    }
-
-                    PrivacyFooter()
-                }
-                .padding(.horizontal, Spacing.m)
-                .padding(.bottom, Spacing.xl)
+            ZStack(alignment: .top) {
+                scroll
+                StatusBarBlur()
+                CompactTitleBar(visible: collapsed) { showSettings = true }
             }
-            .scrollIndicators(.hidden)
             .background(Color.roomyCanvas.ignoresSafeArea())
-            .refreshable { model.scan(force: true) }
             .toolbar(.hidden, for: .navigationBar)
+            .onAppear { appeared = true }
             .navigationDestination(for: Route.self) { route in
                 switch route {
-                case .groups: GroupReviewView()
-                case .pile(let kind): PileReviewView(kind: kind)
+                case .groups: GroupReviewView().zoomDestination(PileKind.similar, in: zoom)
+                case .pile(let kind): PileReviewView(kind: kind).zoomDestination(kind, in: zoom)
+                case .deck(.onThisDay): DeckView(source: .onThisDay).zoomDestination("memories", in: zoom)
                 case .deck(let source): DeckView(source: source)
                 case .months: MonthPickerView { path.append(.deck($0)) }
                 case .wrapped: WrappedView()
@@ -111,17 +90,70 @@ struct HomeView: View {
         .task { model.scan() }
     }
 
+    private var scroll: some View {
+            ScrollView {
+                VStack(spacing: Spacing.m) {
+                    HomeHeader(streak: model.currentStreak) { showSettings = true }
+                        .reportsScrollOffset(in: "home")
+                        .opacity(collapsed ? 0 : 1)
+                        .animation(.roomySnappy, value: collapsed)
+                        .staggered(0, visible: $appeared)
+                    if model.access == .limited { LimitedAccessCard().staggered(1, visible: $appeared) }
+                    HeroCard().staggered(1, visible: $appeared)
+                    MemoriesCard(ids: model.onThisDayIds) {
+                        path.append(model.onThisDayCount > 0 ? .deck(.onThisDay) : .months)
+                    }
+                    .zoomSource("memories", in: zoom)
+                    .staggered(2, visible: $appeared)
+
+                    SectionHeader(title: "Clean up").staggered(3, visible: $appeared)
+                    pilesGrid
+
+                    SectionHeader(title: "Look back").staggered(10, visible: $appeared)
+                    Card(padding: 0) {
+                        VStack(spacing: 0) {
+                            RowLink(systemImage: "clock.arrow.circlepath", title: "Time Machine",
+                                    subtitle: "Swipe through any month or year") { path.append(.months) }
+                            RowDivider()
+                            RowLink(systemImage: "gift", title: "Your \(String(year)) in photos",
+                                    subtitle: "Your year, wrapped") { path.append(.wrapped) }
+                        }
+                    }
+                    .staggered(11, visible: $appeared)
+
+                    if !model.isPro {
+                        Card(padding: 0) {
+                            RowLink(systemImage: "sparkles", title: "Roomy Pro",
+                                    subtitle: "\(model.remaining(.smartGroup)) of \(Quota.freeSmartGroupsPerDay) free smart picks left today",
+                                    trailing: "See plans") { showPaywall = true }
+                        }
+                        .staggered(12, visible: $appeared)
+                    }
+
+                    PrivacyFooter().staggered(13, visible: $appeared)
+                }
+                .padding(.horizontal, Spacing.m)
+                .padding(.bottom, Spacing.xl)
+            }
+            .scrollIndicators(.hidden)
+            .coordinateSpace(.named("home"))
+            .onPreferenceChange(ScrollOffsetKey.self) { scrollY = $0 }
+            .refreshable { model.scan(force: true) }
+    }
+
     private var year: Int { Calendar.current.component(.year, from: Date()) }
 
     private var pilesGrid: some View {
         let columnCount = typeSize.isAccessibilitySize ? 1 : 2
         let columns = Array(repeating: GridItem(.flexible(), spacing: Spacing.m, alignment: .top), count: columnCount)
         return LazyVGrid(columns: columns, spacing: Spacing.m) {
-            ForEach(PileKind.allCases, id: \.self) { kind in
+            ForEach(Array(PileKind.allCases.enumerated()), id: \.element) { index, kind in
                 PileTile(kind: kind, count: count(kind), bytes: model.pile(kind)?.reclaimableBytes ?? 0,
                          loading: loading(kind)) {
                     path.append(kind == .similar ? .groups : .pile(kind))
                 }
+                .zoomSource(kind, in: zoom)
+                .staggered(4 + index, visible: $appeared)
             }
         }
     }
@@ -161,6 +193,34 @@ private struct HomeHeader: View {
     }
 }
 
+/// Fades in once the big header has scrolled away: a frosted bar with the name and the settings button.
+private struct CompactTitleBar: View {
+    let visible: Bool
+    let onSettings: () -> Void
+
+    var body: some View {
+        ZStack {
+            Text("Roomy").font(.roomyHeadline).foregroundStyle(Color.roomyInk)
+            HStack {
+                Spacer()
+                CircleIconButton(systemImage: "gearshape", label: "Settings", size: 32, action: onSettings)
+            }
+        }
+        .padding(.horizontal, Spacing.m)
+        .frame(height: 44)
+        .background {
+            Rectangle().fill(.bar)
+                .overlay(alignment: .bottom) { Rectangle().fill(Color.roomyLine).frame(height: 0.5) }
+                .ignoresSafeArea(edges: .top)
+        }
+        .opacity(visible ? 1 : 0)
+        .offset(y: visible ? 0 : -8)
+        .animation(.roomySnappy, value: visible)
+        .allowsHitTesting(visible)
+        .accessibilityHidden(!visible)
+    }
+}
+
 struct StreakChip: View {
     let days: Int
     var body: some View {
@@ -182,6 +242,7 @@ struct StreakChip: View {
 private struct HeroCard: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var ringReady = false
 
     private enum Mode { case scanning, room, tidy, empty }
 
@@ -199,14 +260,20 @@ private struct HeroCard: View {
                     : AnyLayout(HStackLayout(spacing: Spacing.l))
                 layout {
                     ZStack {
-                        StorageRing(used: usedFraction, reclaimable: reclaimFraction)
+                        StorageRing(used: ringReady ? usedFraction : 0, reclaimable: ringReady ? reclaimFraction : 0)
                         VStack(spacing: 0) {
-                            Text("\(Int((usedFraction * 100).rounded()))%")
+                            let percent = ringReady ? Int((usedFraction * 100).rounded()) : 0
+                            Text("\(percent)%")
                                 .font(.roomyNumber).foregroundStyle(Color.roomyInk)
+                                .contentTransition(.numericText(value: Double(percent)))
                             Text("full").font(.caption).foregroundStyle(Color.roomyMuted)
                         }
                     }
                     .frame(width: 96, height: 96)
+                    .onAppear {
+                        guard !ringReady else { return }
+                        withAnimation(.spring(response: 1.0, dampingFraction: 0.9).delay(0.2)) { ringReady = true }
+                    }
 
                     VStack(alignment: .leading, spacing: Spacing.xs) {
                         Text(kicker).font(.subheadline).foregroundStyle(Color.roomyMuted)
@@ -383,7 +450,7 @@ private struct PileTile: View {
     let loading: Bool
     let action: () -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
-    @ScaledMetric(relativeTo: .headline) private var height: CGFloat = 136
+    @ScaledMetric(relativeTo: .headline) private var height: CGFloat = 128
 
     var body: some View {
         Button(action: action) {
@@ -394,11 +461,11 @@ private struct PileTile: View {
                     if loading { ProgressView().controlSize(.small) }
                 }
                 Spacer(minLength: Spacing.s)
-                Text(kind.title)
+                Text(kind.shortTitle)
                     .font(.roomyHeadline).foregroundStyle(Color.roomyInk)
-                    .lineLimit(2, reservesSpace: !typeSize.isAccessibilitySize)
-                    .multilineTextAlignment(.leading)
-                    .padding(.bottom, Spacing.xs)
+                    .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
+                    .minimumScaleFactor(0.85)
+                    .padding(.bottom, 2)
                 status
             }
             .padding(Spacing.m)
@@ -406,7 +473,7 @@ private struct PileTile: View {
             .background(Color.roomySurface, in: RoundedRectangle(cornerRadius: Spacing.corner, style: .continuous))
             .contentShape(RoundedRectangle(cornerRadius: Spacing.corner, style: .continuous))
         }
-        .buttonStyle(PressableStyle())
+        .buttonStyle(PressableStyle(scale: 0.96))
         .disabled(isEmpty)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityText)

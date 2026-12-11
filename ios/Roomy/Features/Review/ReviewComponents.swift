@@ -78,7 +78,6 @@ struct SelectableThumb: View {
     var dimUnselected = false
     let onTap: () -> Void
     let onPreview: () -> Void
-    @AppStorage("haptics") private var hapticsOn = true
 
     var body: some View {
         let item = model.result.items[id]
@@ -100,11 +99,11 @@ struct SelectableThumb: View {
                 }
                 .padding(6)
             }
-            .animation(.easeOut(duration: 0.15), value: selected)
+            .scaleEffect(selected && !dimUnselected ? 0.96 : 1)
+            .animation(.roomySnappy, value: selected)
             .contentShape(Rectangle())
-            .onTapGesture(perform: onTap)
-            .onLongPressGesture(perform: onPreview)
-            .sensoryFeedback(.selection, trigger: selected) { _, _ in hapticsOn }
+            .onTapGesture { Haptics.tick(); onTap() }
+            .onLongPressGesture { Haptics.press(); onPreview() }
             .accessibilityElement()
             .accessibilityLabel(accessibilityText(item))
             .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
@@ -179,7 +178,7 @@ struct ConfirmBar: View {
                     .lineLimit(2)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .animation(.snappy, value: count)
+            .animation(.roomySnappy, value: count)
 
             if let secondaryTitle, let secondaryAction {
                 PillButton(title: secondaryTitle, kind: .neutral, action: secondaryAction)
@@ -207,7 +206,6 @@ struct DoneView: View {
     @State private var landed = false
     @State private var burst = false
     @ScaledMetric(relativeTo: .largeTitle) private var numberSize: CGFloat = 56
-    @AppStorage("haptics") private var hapticsOn = true
 
     var body: some View {
         VStack(spacing: Spacing.l) {
@@ -267,7 +265,6 @@ struct DoneView: View {
         }
         .padding(Spacing.l)
         .background(Color.roomyCanvas.ignoresSafeArea())
-        .sensoryFeedback(.success, trigger: landed) { _, new in hapticsOn && new }
         .onAppear(perform: play)
     }
 
@@ -290,13 +287,20 @@ struct DoneView: View {
     }
 
     private func play() {
+        Haptics.prepare()
         guard !reduceMotion else {
             progress = 1; landed = true
+            Haptics.success()
             return
         }
         withAnimation(.easeInOut(duration: 0.7)) { progress = 1 }
         withAnimation(.spring(response: 0.35, dampingFraction: 0.55).delay(0.6)) { landed = true }
         withAnimation(.easeOut(duration: 0.9).delay(0.65)) { burst = true }
+        // The haptic lands with the tick, not when the screen opens.
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(600))
+            Haptics.success()
+        }
     }
 }
 

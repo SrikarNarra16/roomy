@@ -50,8 +50,7 @@ struct DeckView: View {
     @State private var showReview = false
     @State private var preview: PreviewID?
     @State private var done: FreedSummary?
-    @State private var lastDecision = 0
-    @AppStorage("haptics") private var hapticsOn = true
+    @State private var armed: Decision?
 
     var body: some View {
         VStack(spacing: Spacing.m) {
@@ -80,7 +79,6 @@ struct DeckView: View {
             }
         }
         .animation(.roomySpring, value: marked.count)
-        .sensoryFeedback(.impact(weight: .medium), trigger: lastDecision) { _, _ in hapticsOn }
         .sheet(isPresented: $showReview) {
             MarkedReview(ids: $marked) { freed, count in done = FreedSummary(bytes: freed, count: count) }
         }
@@ -95,6 +93,8 @@ struct DeckView: View {
         HStack {
             Text(queue.isEmpty ? "" : "\(min(index + 1, queue.count)) of \(queue.count)")
                 .font(.subheadline.weight(.semibold)).foregroundStyle(Color.roomyMuted).monospacedDigit()
+                .contentTransition(.numericText())
+                .animation(.roomySnappy, value: index)
             Spacer()
             if let id = queue[safe: index], let item = model.result.items[id] {
                 Text(Date(timeIntervalSince1970: TimeInterval(item.createdAt)).formatted(date: .abbreviated, time: .omitted))
@@ -106,6 +106,9 @@ struct DeckView: View {
     private func card(_ id: String, depth: Int) -> some View {
         let isTop = depth == 0
         let offset = isTop ? drag : .zero
+        // Cards behind the top one rise a little as you drag, so the deck feels like it has weight.
+        let lift = isTop ? 0 : dragProgress
+        let level = max(0, CGFloat(depth) - lift)
         return ZStack(alignment: .topLeading) {
             AssetImage(id: id)
                 .clipShape(RoundedRectangle(cornerRadius: Spacing.l, style: .continuous))
@@ -128,8 +131,8 @@ struct DeckView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .scaleEffect(1 - CGFloat(depth) * 0.05)
-        .offset(x: offset.width, y: offset.height + CGFloat(depth) * 14)
+        .scaleEffect(1 - level * 0.05)
+        .offset(x: offset.width, y: offset.height + level * 14)
         .rotationEffect(.degrees(reduceMotion ? 0 : Double(offset.width / 22)))
         .allowsHitTesting(isTop)
         .gesture(dragGesture)
@@ -171,14 +174,37 @@ struct DeckView: View {
 
     private var dragGesture: some Gesture {
         DragGesture()
-            .onChanged { drag = $0.translation }
-            .onEnded { value in
-                let t = value.translation, v = value.predictedEndTranslation
-                if t.width < -110 || v.width < -280 { decide(.delete) }
-                else if t.width > 110 || v.width > 280 { decide(.keep) }
-                else if t.height < -130 || v.height < -320 { decide(.favorite) }
-                else { withAnimation(.roomySpring) { drag = .zero } }
+            .onChanged { value in
+                if drag == .zero { Haptics.prepare() }
+                withAnimation(.interactiveSpring(response: 0.25, dampingFraction: 0.86)) { drag = value.translation }
+                let now = Self.decision(for: value.translation)
+                if now != armed {
+                    if now != nil { Haptics.snap() }
+                    armed = now
+                }
             }
+            .onEnded { value in
+                armed = nil
+                let t = value.translation, v = value.predictedEndTranslation
+                if let pick = Self.decision(for: t) { decide(pick) }
+                else if v.width < -280 { decide(.delete) }
+                else if v.width > 280 { decide(.keep) }
+                else if v.height < -320 { decide(.favorite) }
+                else { withAnimation(.spring(response: 0.42, dampingFraction: 0.68)) { drag = .zero } }
+            }
+    }
+
+    /// The choice a drag has reached, so a haptic can mark the moment it crosses the line.
+    private static func decision(for t: CGSize) -> Decision? {
+        if t.width < -110 { return .delete }
+        if t.width > 110 { return .keep }
+        if t.height < -130 { return .favorite }
+        return nil
+    }
+
+    /// How far the top card has been dragged towards a decision, from 0 to 1.
+    private var dragProgress: CGFloat {
+        min(1, max(abs(drag.width) / 110, -drag.height / 130, 0))
     }
 
     private var controls: some View {
@@ -219,7 +245,11 @@ struct DeckView: View {
         history.append((id, decision))
         if decision == .delete { marked.append(id) }
         if decision == .favorite { Task { await model.favorite(id) } }
-        lastDecision += 1
+        switch decision {
+        case .delete: Haptics.commit()
+        case .keep: Haptics.tick()
+        case .favorite: Haptics.press()
+        }
         model.noteReviewed()
         DispatchQueue.main.asyncAfter(deadline: .now() + (reduceMotion ? 0.02 : 0.2)) {
             index += 1

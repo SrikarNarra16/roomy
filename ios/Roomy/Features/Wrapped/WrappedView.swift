@@ -32,6 +32,7 @@ struct WrappedView: View {
                         .foregroundStyle(Color.roomyOnAccent)
                         .background(Color.roomyAccentFill, in: Capsule())
                 }
+                .buttonStyle(PressableStyle())
                 .padding(.horizontal, Spacing.m)
             }
         }

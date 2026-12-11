@@ -11,6 +11,7 @@ struct SettingsView: View {
     @State private var confirmClearKeep = false
     @State private var addingSamples = false
     @State private var sampleMessage: String?
+    @State private var infoPage: InfoPage?
 
     var body: some View {
         @Bindable var model = model
@@ -41,6 +42,7 @@ struct SettingsView: View {
                         Text("iCloud").tag("iCloud")
                         Text("Google One").tag("Google")
                     }
+                    .onChange(of: model.cloudProvider) { _, _ in Haptics.tick() }
                     let plan = CloudPlans.planFor(usedBytes: max(model.result.libraryBytes, 0), plans: model.cloudPlans)
                     LabeledContent("Your photos need", value: plan.name)
                     if let saving = CloudPlans.saving(usedBytes: max(model.result.libraryBytes, 0),
@@ -53,7 +55,10 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    Toggle("Haptics", isOn: $model.hapticsOn)
+                    Toggle(isOn: $model.hapticsOn) {
+                        SettingsRow(icon: "iphone.radiowaves.left.and.right", title: "Haptics")
+                    }
+                    .onChange(of: model.hapticsOn) { _, _ in Haptics.tick() }
                     LabeledContent("Kept forever", value: "\(model.keepForever.count)")
                     if !model.keepForever.isEmpty {
                         Button("Let Roomy suggest them again", role: .destructive) { confirmClearKeep = true }
@@ -93,11 +98,16 @@ struct SettingsView: View {
                 #endif
 
                 Section {
-                    SettingsRow(icon: "lock", title: "Everything happens on your iPhone. Roomy has no accounts and no servers, and collects no data.")
-                    Button("Privacy policy") { openURL(AppLinks.privacy) }
-                    Button("Terms of use") { openURL(AppLinks.terms) }
-                    Button("Help and feedback") { openURL(AppLinks.support) }
-                } header: { Text("Privacy") }
+                    ForEach(InfoPage.allCases) { page in
+                        Button { infoPage = page } label: {
+                            SettingsRow(icon: page.icon, title: page.title, chevron: true)
+                        }
+                    }
+                } header: { Text("Privacy and help") } footer: {
+                    Label("Everything happens on your iPhone. Roomy has no accounts or servers and collects no data.",
+                          systemImage: "lock.fill")
+                        .labelStyle(FootnoteLabelStyle())
+                }
 
                 Section {
                     HStack(spacing: Spacing.s) {
@@ -115,12 +125,25 @@ struct SettingsView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() } } }
             .sheet(isPresented: $showPaywall) { PaywallView() }
+            .sheet(item: $infoPage) { InfoSheet(page: $0) }
             .manageSubscriptionsSheet(isPresented: $showManage)
             .confirmationDialog("Roomy will start suggesting these \(model.keepForever.count) items again.",
                                 isPresented: $confirmClearKeep, titleVisibility: .visible) {
                 Button("Suggest them again", role: .destructive) { model.clearKeepForever() }
             }
         }
+    }
+}
+
+/// Icon on the first line of text, so a two-line footer doesn't leave the icon floating in the middle.
+private struct FootnoteLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            configuration.icon.foregroundStyle(Color.roomyMint)
+            configuration.title
+        }
+        .font(.footnote)
+        .padding(.top, Spacing.xs)
     }
 }
 
