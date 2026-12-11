@@ -9,6 +9,8 @@ struct SettingsView: View {
     @State private var showPaywall = false
     @State private var showManage = false
     @State private var confirmClearKeep = false
+    @State private var addingSamples = false
+    @State private var sampleMessage: String?
 
     var body: some View {
         @Bindable var model = model
@@ -60,6 +62,35 @@ struct SettingsView: View {
                 } header: { Text("Roomy") } footer: {
                     Text("Favourites, hidden photos and anything you keep forever are never suggested.")
                 }
+
+                #if DEBUG
+                Section {
+                    Button {
+                        Task {
+                            addingSamples = true
+                            do {
+                                let added = try await SampleLibrary.addSamples()
+                                sampleMessage = "Added \(added) sample photos. Scanning again."
+                                model.scan(force: true)
+                            } catch {
+                                sampleMessage = "Couldn't add sample photos: \(error.localizedDescription)"
+                            }
+                            addingSamples = false
+                        }
+                    } label: {
+                        HStack {
+                            Label("Add sample photos", systemImage: "photo.badge.plus")
+                            if addingSamples { Spacer(); ProgressView() }
+                        }
+                    }
+                    .disabled(addingSamples)
+                    if let sampleMessage {
+                        Text(sampleMessage).font(.footnote).foregroundStyle(Color.roomyMuted)
+                    }
+                } header: { Text("Testing") } footer: {
+                    Text("Adds look-alike sets, blurry and dark shots, and memories from today in past years. Only in test builds.")
+                }
+                #endif
 
                 Section {
                     Label("Everything happens on your iPhone. Roomy has no accounts and no servers, and collects no data.",

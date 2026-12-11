@@ -19,9 +19,12 @@ struct HomeView: View {
         NavigationStack(path: $path) {
             ScrollView {
                 VStack(spacing: Spacing.m) {
+                    HomeHeader(streak: model.currentStreak) { showSettings = true }
                     if model.access == .limited { LimitedAccessBanner() }
                     HeroCard()
-                    DailyDeckCard { path.append(.deck(.onThisDay)) }
+                    DailyDeckCard(memories: model.onThisDayCount) {
+                        path.append(model.onThisDayCount > 0 ? .deck(.onThisDay) : .months)
+                    }
                     pilesGrid
                     TimeMachineCard { path.append(.months) }
                     WrappedBanner { path.append(.wrapped) }
@@ -34,19 +37,7 @@ struct HomeView: View {
             .scrollIndicators(.hidden)
             .background(Color.roomyCanvas.ignoresSafeArea())
             .refreshable { model.scan(force: true) }
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    HStack(spacing: 8) {
-                        RoomyMark().frame(width: 26)
-                        Text("Roomy").font(.roomyTitle2)
-                    }
-                }
-                ToolbarItemGroup(placement: .topBarTrailing) {
-                    StreakChip(days: model.currentStreak)
-                    Button { showSettings = true } label: { Image(systemName: "gearshape") }
-                        .accessibilityLabel("Settings")
-                }
-            }
+            .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: Route.self) { route in
                 switch route {
                 case .groups: GroupReviewView()
@@ -93,30 +84,59 @@ struct HomeView: View {
 private struct HeroCard: View {
     @Environment(AppModel.self) private var model
 
+    private enum Mode { case scanning, room, tidy, empty }
+
+    private var mode: Mode {
+        if model.reclaimable > 0 { return .room }
+        if model.isScanning { return .scanning }
+        return model.result.orderedIds.isEmpty ? .empty : .tidy
+    }
+
     var body: some View {
         Card {
             HStack(spacing: Spacing.l) {
                 ZStack {
                     StorageRing(used: usedFraction, reclaimable: reclaimFraction)
                     VStack(spacing: 0) {
-                        Text("\(Int((usedFraction * 100).rounded()))%").font(.roomyNumber)
+                        Text("\(Int((usedFraction * 100).rounded()))%").font(.roomyNumber).foregroundStyle(Color.roomyInk)
                         Text("used").font(.caption).foregroundStyle(Color.roomyMuted)
                     }
                 }
                 .frame(width: 118, height: 118)
 
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(model.isScanning && model.reclaimable == 0 ? "Looking for room…" : "You can make")
-                        .font(.subheadline).foregroundStyle(Color.roomyMuted)
-                    SizeText(bytes: model.reclaimable, font: .roomyHero)
-                        .minimumScaleFactor(0.6).lineLimit(1)
-                    Text("of room").font(.subheadline).foregroundStyle(Color.roomyMuted)
+                    switch mode {
+                    case .room:
+                        Text("You can make").font(.subheadline).foregroundStyle(Color.roomyMuted)
+                        SizeText(bytes: model.reclaimable, font: .roomyHero)
+                            .foregroundStyle(Color.roomyInk)
+                            .minimumScaleFactor(0.5).lineLimit(1)
+                        Text("of room").font(.subheadline).foregroundStyle(Color.roomyMuted)
+                    case .scanning:
+                        Text("Looking for room").font(.subheadline).foregroundStyle(Color.roomyMuted)
+                        Text("Scanning").font(.roomyTitle).foregroundStyle(Color.roomyInk)
+                            .minimumScaleFactor(0.6).lineLimit(1)
+                    case .tidy:
+                        Label("All tidy", systemImage: "checkmark.seal.fill")
+                            .font(.roomyTitle).foregroundStyle(Color.roomyInk)
+                            .labelStyle(TidyLabelStyle())
+                            .minimumScaleFactor(0.6).lineLimit(1)
+                        Text("Nothing to clean right now. New look-alikes and screenshots show up here.")
+                            .font(.subheadline).foregroundStyle(Color.roomyMuted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    case .empty:
+                        Text("No photos yet").font(.roomyTitle2).foregroundStyle(Color.roomyInk)
+                        Text(model.access == .limited
+                             ? "Roomy can't see any photos. Allow access to more photos to start cleaning."
+                             : "Roomy will find room as your library grows.")
+                            .font(.subheadline).foregroundStyle(Color.roomyMuted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                     if model.isScanning {
                         ProgressView(value: model.scanFraction).tint(.roomyMint).padding(.top, 4)
                         Text(stageText).font(.caption).foregroundStyle(Color.roomyMuted)
                     } else if model.storage.total > 0 {
-                        Text("\(Format.bytes(model.storage.available)) free of \(Format.bytes(model.storage.total))")
-                            .font(.caption).foregroundStyle(Color.roomyMuted)
+                        Text(storageText).font(.caption).foregroundStyle(Color.roomyMuted)
                     }
                 }
                 Spacer(minLength: 0)
@@ -125,9 +145,17 @@ private struct HeroCard: View {
         .accessibilityElement(children: .combine)
     }
 
+    private var storageText: String {
+        var text = "\(Format.bytes(model.storage.available)) free of \(Format.bytes(model.storage.total))"
+        #if targetEnvironment(simulator)
+        text += " on this Mac"   // the simulator reads the Mac's disk; a real iPhone shows its own
+        #endif
+        return text
+    }
+
     private var usedFraction: Double {
         guard model.storage.total > 0 else { return 0 }
-        return Double(model.storage.used) / Double(model.storage.total)
+        return min(max(Double(model.storage.used) / Double(model.storage.total), 0), 1)
     }
 
     private var reclaimFraction: Double {
@@ -142,6 +170,43 @@ private struct HeroCard: View {
         case .grouping: "Finding look-alikes"
         case .done: "Done"
         }
+    }
+}
+
+/// Puts the mint seal after the words, so "All tidy" reads first.
+private struct TidyLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 6) {
+            configuration.title
+            configuration.icon.font(.title2).foregroundStyle(Color.roomyMint)
+        }
+    }
+}
+
+// MARK: - Header
+
+private struct HomeHeader: View {
+    let streak: Int
+    let onSettings: () -> Void
+
+    var body: some View {
+        HStack(spacing: 10) {
+            RoomyMark().frame(width: 30, height: 30)
+            Text("Roomy").font(.roomyTitle2).foregroundStyle(Color.roomyInk)
+            Spacer()
+            StreakChip(days: streak)
+            Button(action: onSettings) {
+                Image(systemName: "gearshape.fill")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(Color.roomyInk)
+                    .frame(width: 38, height: 38)
+                    .background(Color.roomySurface2, in: Circle())
+            }
+            .buttonStyle(PressableStyle())
+            .accessibilityLabel("Settings")
+        }
+        .padding(.top, Spacing.s)
+        .accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -172,7 +237,9 @@ struct PileCard: View {
                 }
                 Text(title).font(.roomyHeadline).foregroundStyle(Color.roomyInk).lineLimit(2, reservesSpace: true)
                 if count == 0 && !loading {
-                    Text("All clear").font(.subheadline).foregroundStyle(Color.roomyMuted)
+                    Label("All clear", systemImage: "checkmark.circle.fill")
+                        .font(.subheadline).foregroundStyle(Color.roomyMuted)
+                        .labelStyle(AllClearLabelStyle())
                 } else {
                     Text("\(count) \(countLabel)").font(.subheadline).foregroundStyle(Color.roomyMuted)
                         .contentTransition(.numericText(value: Double(count)))
@@ -194,19 +261,35 @@ struct PileCard: View {
 }
 
 private struct DailyDeckCard: View {
+    let memories: Int
     let action: () -> Void
+
     var body: some View {
         Button(action: action) {
             HStack(spacing: Spacing.m) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("On this day").font(.roomyTitle2).foregroundStyle(Color.roomyOnMint)
-                    Text("Swipe through today's memories. Left to delete, right to keep.")
+                    Text(subtitle)
                         .font(.subheadline).foregroundStyle(Color.roomyOnMint.opacity(0.75))
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                Spacer()
-                Image(systemName: "rectangle.stack.fill")
-                    .font(.system(size: 34, weight: .semibold))
-                    .foregroundStyle(Color.roomyOnMint)
+                Spacer(minLength: Spacing.s)
+                ZStack {
+                    Circle().fill(.white.opacity(0.92))
+                    Image(systemName: memories > 0 ? "photo.stack.fill" : "clock.arrow.circlepath")
+                        .font(.system(size: 24, weight: .semibold))
+                        .foregroundStyle(Color.roomyMint)
+                    if memories > 0 {
+                        Text(memories > 99 ? "99+" : "\(memories)")
+                            .font(.caption2.weight(.bold)).monospacedDigit()
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 6).padding(.vertical, 2)
+                            .background(Color.roomyCoral, in: Capsule())
+                            .offset(x: 20, y: -20)
+                    }
+                }
+                .frame(width: 58, height: 58)
+                .accessibilityHidden(true)
             }
             .padding(Spacing.m + 4)
             .background(
@@ -214,6 +297,15 @@ private struct DailyDeckCard: View {
                 in: RoundedRectangle(cornerRadius: Spacing.corner, style: .continuous))
         }
         .buttonStyle(PressableStyle())
+        .accessibilityLabel("On this day. \(subtitle)")
+    }
+
+    private var subtitle: String {
+        switch memories {
+        case 0: "No photos from today in past years. Open the Time Machine to swipe through any month."
+        case 1: "1 memory from today. Left to delete, right to keep."
+        default: "\(memories) memories from today. Left to delete, right to keep."
+        }
     }
 }
 
@@ -303,7 +395,8 @@ struct StreakChip: View {
             Image(systemName: "flame.fill").foregroundStyle(days > 0 ? Color.roomyCoral : Color.roomyMuted)
             Text("\(days)").font(.subheadline.weight(.semibold)).monospacedDigit()
         }
-        .padding(.horizontal, 10).padding(.vertical, 5)
+        .padding(.horizontal, 12)
+        .frame(height: 38)
         .background(Color.roomySurface2, in: Capsule())
         .accessibilityLabel("\(days) day streak")
     }
@@ -314,5 +407,15 @@ private struct PrivacyFooter: View {
         Label("Everything stays on your iPhone", systemImage: "lock.fill")
             .font(.footnote).foregroundStyle(Color.roomyMuted)
             .padding(.top, Spacing.s)
+    }
+}
+
+/// A small mint tick before "All clear", so an empty pile reads as good news rather than an error.
+private struct AllClearLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 4) {
+            configuration.icon.foregroundStyle(Color.roomyMint)
+            configuration.title
+        }
     }
 }
