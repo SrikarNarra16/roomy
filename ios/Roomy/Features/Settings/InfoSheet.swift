@@ -159,11 +159,11 @@ struct InfoSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    CircleIconButton(systemImage: "xmark", label: "Close", size: 30) { dismiss() }
+                    SheetCloseButton { dismiss() }
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(28)
         .presentationBackground(Color.roomyCanvas)

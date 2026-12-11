@@ -311,3 +311,20 @@ struct SizeText: View {
     }
 }
 
+
+/// The close button for sheets. On iOS 26 it uses the system's own round glass close button,
+/// so it doesn't sit inside a second circle. Earlier versions get Roomy's round icon button.
+struct SheetCloseButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        if #available(iOS 26.0, *) {
+            Button(role: .close, action: action) {
+                Image(systemName: "xmark")
+            }
+            .accessibilityLabel("Close")
+        } else {
+            CircleIconButton(systemImage: "xmark", label: "Close", size: 30, action: action)
+        }
+    }
+}
