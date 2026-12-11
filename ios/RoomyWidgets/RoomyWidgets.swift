@@ -70,7 +70,7 @@ struct RoomWidgetView: View {
                     summary(snapshot)
                 }
             } else {
-                Empty(icon: "sparkles", text: "Open Roomy to find room on your iPhone")
+                Empty(icon: "sparkles", text: "Open Roomy to see how much room you can make")
             }
         }
         .widgetURL(RoomyLink.home.url)

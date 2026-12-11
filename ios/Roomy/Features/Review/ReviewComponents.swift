@@ -200,9 +200,14 @@ struct ConfirmBar: View {
     var secondaryTitle: String?
     var secondaryAction: (() -> Void)?
     let action: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        HStack(spacing: Spacing.s) {
+        // At the largest text sizes the buttons go under the summary instead of squeezing it.
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.s))
+            : AnyLayout(HStackLayout(spacing: Spacing.s))
+        layout {
             VStack(alignment: .leading, spacing: 2) {
                 Text(count == 0 ? "Nothing selected" : "\(count) selected")
                     .font(.roomyHeadline).foregroundStyle(Color.roomyInk)
@@ -222,6 +227,7 @@ struct ConfirmBar: View {
                 .disabled(count == 0 || busy)
                 .overlay { if busy { ProgressView().tint(.white) } }
         }
+        .readableWidth()
         .padding(.horizontal, Spacing.m)
         .padding(.vertical, Spacing.s + Spacing.xs)
         .background(.bar)
@@ -242,6 +248,20 @@ struct DoneView: View {
     @ScaledMetric(relativeTo: .largeTitle) private var numberSize: CGFloat = 56
 
     var body: some View {
+        // Fills the sheet like a poster, but scrolls when big text or a landscape phone leaves too little height.
+        GeometryReader { geo in
+            ScrollView {
+                content
+                    .frame(minHeight: geo.size.height)
+                    .readableWidth(Layout.sheetWidth)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        }
+        .background(Color.roomyCanvas.ignoresSafeArea())
+        .onAppear(perform: play)
+    }
+
+    private var content: some View {
         VStack(spacing: Spacing.l) {
             Spacer()
             ZStack {
@@ -298,8 +318,6 @@ struct DoneView: View {
             PrimaryButton(title: "Done") { dismiss() }
         }
         .padding(Spacing.l)
-        .background(Color.roomyCanvas.ignoresSafeArea())
-        .onAppear(perform: play)
     }
 
     /// Small pieces in accent shades that fly out once the ring closes.

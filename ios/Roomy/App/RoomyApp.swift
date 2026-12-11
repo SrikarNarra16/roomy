@@ -15,8 +15,7 @@ struct RoomyApp: App {
                 }
                 .onChange(of: scenePhase) { _, phase in
                     guard phase == .active else { return }
-                    model.refreshAccess()
-                    if model.hasOnboarded { model.scan() }
+                    model.becameActive()
                 }
         }
     }
@@ -51,7 +50,7 @@ struct AccessDeniedView: View {
             VStack(spacing: Spacing.s) {
                 Text("Roomy needs your photos to help")
                     .font(.roomyTitle2).foregroundStyle(Color.roomyInk).multilineTextAlignment(.center)
-                Text("Photo access is turned off. Everything Roomy does happens on your iPhone, and nothing is deleted unless you confirm it.")
+                Text("Photo access is turned off. Everything Roomy does happens on your \(Device.name), and nothing is deleted unless you confirm it.")
                     .foregroundStyle(Color.roomyMuted).multilineTextAlignment(.center)
             }
             Spacer()
@@ -60,5 +59,6 @@ struct AccessDeniedView: View {
             }
         }
         .padding(Spacing.l)
+        .readableWidth(Layout.sheetWidth)
     }
 }

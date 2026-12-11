@@ -72,18 +72,34 @@ enum PhotoLibrary {
     }
 
     /// Deletes through PhotoKit, which shows the system confirmation. Items go to Recently Deleted for 30 days.
-    /// Returns false if the person cancelled the system dialog.
-    static func delete(ids: [String]) async -> Bool {
+    /// Returns the ids that were really deleted (items already gone elsewhere aren't counted), or nil if the
+    /// person cancelled the system dialog.
+    static func delete(ids: [String]) async -> Set<String>? {
         let assets = PHAsset.fetchAssets(withLocalIdentifiers: ids, options: nil)
-        guard assets.count > 0 else { return true }
+        var found = Set<String>()
+        assets.enumerateObjects { a, _, _ in found.insert(a.localIdentifier) }
+        guard !found.isEmpty else { return [] }
         do {
             try await PHPhotoLibrary.shared().performChanges {
                 PHAssetChangeRequest.deleteAssets(assets)
             }
-            return true
+            return found
         } catch {
-            return false
+            return nil
         }
+    }
+
+    /// Tells Roomy when photos change outside the app, so the next visit rescans instead of showing
+    /// suggestions for photos that are already gone.
+    final class ChangeWatcher: NSObject, PHPhotoLibraryChangeObserver, @unchecked Sendable {
+        private let onChange: @Sendable () -> Void
+        init(onChange: @escaping @Sendable () -> Void) {
+            self.onChange = onChange
+            super.init()
+            PHPhotoLibrary.shared().register(self)
+        }
+        deinit { PHPhotoLibrary.shared().unregisterChangeObserver(self) }
+        func photoLibraryDidChange(_ changeInstance: PHChange) { onChange() }
     }
 
     static func setFavorite(_ id: String, _ favorite: Bool) async {

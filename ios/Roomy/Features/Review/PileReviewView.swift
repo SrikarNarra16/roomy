@@ -59,8 +59,7 @@ struct PileReviewView: View {
     }
 
     private var grid: some View {
-        let columns = Array(repeating: GridItem(.flexible(), spacing: Spacing.xs), count: 3)
-        return LazyVGrid(columns: columns, spacing: Spacing.xs) {
+        PhotoGrid {
             ForEach(pageIds, id: \.self) { id in
                 SelectableThumb(id: id, selected: selected.contains(id), dimUnselected: autoPicked,
                                 onTap: { toggle(id) }, onPreview: { preview = PreviewID(id: id) })
@@ -120,31 +119,54 @@ struct PileReviewView: View {
     }
 
     private func shrink(_ ids: [String]) async {
-        guard model.consume(.compression, count: kind == .largeVideos ? ids.count : 1) else {
-            showPaywall = true
+        guard !ids.isEmpty else { return }
+        // Videos count one each; a batch of Live Photos counts as one. Check first, charge only for what worked.
+        let needed = kind == .largeVideos ? ids.count : 1
+        if model.remaining(.compression) < needed {
+            if kind == .largeVideos, model.remaining(.compression) > 0 {
+                errorText = "You have \(model.remaining(.compression)) free compressions left today. Pick that many videos, or get Roomy Pro for no limit."
+            } else {
+                showPaywall = true
+            }
             return
         }
         busy = true
         defer { busy = false }
-        do {
-            var saved: Int64 = 0
-            var removed: [String] = []
-            if kind == .largeVideos {
-                for id in ids {
-                    let out = try await MediaTools.compressVideo(id: id, originalBytes: model.result.items[id]?.bytes ?? 0)
-                    if out.originalDeleted { removed.append(id); saved += out.savedBytes }
-                }
-            } else {
-                let paired = Dictionary(uniqueKeysWithValues: ids.map { ($0, model.result.items[$0]?.livePhotoVideoBytes ?? 0) })
-                let out = try await MediaTools.makeStills(ids: ids, pairedBytes: paired)
-                if out.originalDeleted { removed = ids; saved = out.savedBytes }
+        var saved: Int64 = 0
+        var removed: [String] = []
+        var problems: [String] = []
+        if kind == .largeVideos {
+            do {
+                let (out, skipped) = try await MediaTools.compressVideos(ids.map { (id: $0, bytes: model.result.items[$0]?.bytes ?? 0) })
+                removed = out.replacedIds
+                saved = out.savedBytes
+                problems = skipped
+            } catch MediaTools.ToolError.cancelled {
+            } catch {
+                problems.append(error.localizedDescription)
             }
-            guard !removed.isEmpty else { return }
+        } else {
+            let paired = Dictionary(uniqueKeysWithValues: ids.map { ($0, model.result.items[$0]?.livePhotoVideoBytes ?? 0) })
+            do {
+                let out = try await MediaTools.makeStills(ids: ids, pairedBytes: paired)
+                removed = out.replacedIds
+                saved = out.savedBytes
+                if removed.count < ids.count {
+                    problems.append("\(ids.count - removed.count) Live Photos weren't downloaded from iCloud yet, so they were left as they are.")
+                }
+            } catch MediaTools.ToolError.cancelled {
+            } catch {
+                problems.append(error.localizedDescription)
+            }
+        }
+        if !removed.isEmpty {
+            _ = model.consume(.compression, count: kind == .largeVideos ? removed.count : 1)
             model.recordReplacement(removed: removed, saved: saved)
-            selected = []
+            selected.subtract(removed)
             done = FreedSummary(bytes: saved, count: removed.count)
-        } catch {
-            errorText = error.localizedDescription
+        }
+        if let first = problems.first {
+            errorText = problems.count == 1 ? first : "\(problems.count) items couldn't be changed. \(first)"
             Haptics.warning()
         }
     }

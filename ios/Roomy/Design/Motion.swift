@@ -43,8 +43,9 @@ extension View {
     }
 
     /// The destination of a zoom transition.
-    @ViewBuilder func zoomDestination(_ id: some Hashable, in namespace: Namespace.ID) -> some View {
-        if #available(iOS 18.0, *) {
+    /// Pass `enabled: false` where the source sits in another column (the iPad sidebar), so it slides in normally.
+    @ViewBuilder func zoomDestination(_ id: some Hashable, in namespace: Namespace.ID, enabled: Bool = true) -> some View {
+        if #available(iOS 18.0, *), enabled {
             navigationTransition(.zoom(sourceID: id, in: namespace))
         } else {
             self

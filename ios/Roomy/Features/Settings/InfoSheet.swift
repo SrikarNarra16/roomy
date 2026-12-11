@@ -24,7 +24,7 @@ enum InfoPage: String, Identifiable, CaseIterable {
 
     var summary: String {
         switch self {
-        case .privacy: "Roomy works entirely on your iPhone. It has no accounts and no servers, and it collects no data."
+        case .privacy: "Roomy works entirely on your device. It has no accounts and no servers, and it collects no data."
         case .terms: "The short version: Roomy only deletes what you confirm, and you can cancel Pro at any time."
         case .help: "Answers to the questions people ask most."
         }
@@ -44,12 +44,12 @@ enum InfoPage: String, Identifiable, CaseIterable {
             [
                 Block(heading: "What Roomy looks at", body: [
                     "To find look-alikes, blurry shots, old screenshots and big videos, Roomy reads your photo library using Apple's Photos and Vision frameworks.",
-                    "All of this happens on your iPhone. Your photos, videos and the results of each scan never leave the device.",
+                    "All of this happens on your device. Your photos, videos and the results of each scan never leave the device.",
                 ]),
                 Block(heading: "What Roomy collects", body: [
                     "Nothing. Roomy has no accounts, no servers, no analytics, no advertising and no tracking. We can't see your photos, and we don't know who you are.",
                 ]),
-                Block(heading: "What stays on your iPhone", body: [
+                Block(heading: "What stays on your device", body: [
                     "Roomy keeps a small cache of scan results so the next scan is quick, plus your settings, streak and the total space you've cleared. iOS may clear the cache at any time, and deleting Roomy removes all of it.",
                 ]),
                 Block(heading: "Purchases", body: [
@@ -68,7 +68,7 @@ enum InfoPage: String, Identifiable, CaseIterable {
         case .terms:
             [
                 Block(heading: "Using Roomy", body: [
-                    "Roomy suggests photos and videos you might want to remove. Nothing is deleted until you confirm it in the iPhone's own dialog, and deleted items stay in Recently Deleted for 30 days.",
+                    "Roomy suggests photos and videos you might want to remove. Nothing is deleted until you confirm it in Apple's own dialog, and deleted items stay in Recently Deleted for 30 days.",
                     "Suggestions are made by software and can be wrong. Please look before you confirm.",
                 ]),
                 Block(heading: "Roomy Pro", body: [
@@ -86,7 +86,7 @@ enum InfoPage: String, Identifiable, CaseIterable {
         case .help:
             [
                 Block(heading: "Will Roomy delete anything on its own?", body: [
-                    "No. Roomy only suggests. Every delete goes through the iPhone's own confirmation, and items stay in Recently Deleted for 30 days.",
+                    "No. Roomy only suggests. Every delete goes through Apple's own confirmation, and items stay in Recently Deleted for 30 days.",
                 ]),
                 Block(heading: "How do I get a photo back?", body: [
                     "Open the Photos app, go to Collections, then Recently Deleted, and tap Recover.",
@@ -95,7 +95,7 @@ enum InfoPage: String, Identifiable, CaseIterable {
                     "iOS frees the space once Recently Deleted is emptied, or after 30 days. You can empty it yourself in the Photos app.",
                 ]),
                 Block(heading: "Does Roomy upload my photos?", body: [
-                    "Never. Every scan runs on your iPhone, and Roomy has no servers.",
+                    "Never. Every scan runs on your device, and Roomy has no servers.",
                 ]),
                 Block(heading: "How do I stop Roomy suggesting a photo?", body: [
                     "Hold a photo to preview it, then tap the pin to keep it forever. Favourites and hidden photos are never suggested.",

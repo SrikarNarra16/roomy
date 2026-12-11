@@ -2,6 +2,7 @@ import Foundation
 import Observation
 import Photos
 import SwiftUI
+import UIKit
 import WidgetKit
 import RoomyCore
 
@@ -38,6 +39,12 @@ final class AppModel {
     @ObservationIgnored private var scanTask: Task<Void, Never>?
     @ObservationIgnored private let cache = AnalysisCache()
     @ObservationIgnored private let defaults = UserDefaults.standard
+    @ObservationIgnored private var libraryChanged = false
+    /// Roomy's own deletes, favourites and compressions also notify the change watcher. Those are already
+    /// reflected in the results, so they shouldn't force a full rescan.
+    @ObservationIgnored private var ownChanges = 0
+    @ObservationIgnored private var ownChangesUntil = Date.distantPast
+    @ObservationIgnored private var watcher: PhotoLibrary.ChangeWatcher?
 
     private enum Keys {
         static let onboarded = "onboarded", haptics = "haptics", cloud = "cloudProvider", keep = "keepForever"
@@ -61,9 +68,57 @@ final class AppModel {
             quota = QuotaState(day: today)
         }
         refreshAccess()
+        startWatching()
+    }
+
+    /// Notes changes made in Photos while Roomy is open or in the background. Roomy's own deletes also land
+    /// here, but those are already reflected, so the flag only triggers a rescan the next time the app opens.
+    private func startWatching() {
+        guard watcher == nil, access == .full || access == .limited else { return }
+        watcher = PhotoLibrary.ChangeWatcher { [weak self] in
+            Task { @MainActor in
+                guard let self, !self.isScanning, self.ownChanges == 0, Date() > self.ownChangesUntil else { return }
+                self.libraryChanged = true
+            }
+        }
+    }
+
+    /// Runs a change Roomy makes itself, so the change watcher doesn't treat it as an edit made in Photos.
+    func performingOwnChanges<T>(_ work: () async throws -> T) async rethrows -> T {
+        ownChanges += 1
+        defer {
+            ownChanges -= 1
+            ownChangesUntil = Date().addingTimeInterval(3)
+        }
+        return try await work()
     }
 
     // MARK: - Permission
+
+    /// The app came to the front: catch up on anything that changed while it was away.
+    func becameActive() {
+        let before = access
+        refreshAccess()
+        // Prices that failed to load offline get another try; otherwise just re-check access (renewals, refunds).
+        Task { if store.loadState == .failed { await store.load() } else { await store.refresh() } }
+        guard hasOnboarded else { return }
+        // A change in photo access (say limited to full) or edits made in Photos mean the old results are stale.
+        let stale = before != access || libraryChanged
+        libraryChanged = false
+        scan(force: stale)
+    }
+
+    /// Lets the person add photos to a limited selection without leaving the app.
+    func chooseMorePhotos() {
+        guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
+                .first(where: { $0.activationState == .foregroundActive }),
+              let root = scene.keyWindow?.rootViewController else { return }
+        var top = root
+        while let presented = top.presentedViewController { top = presented }
+        PHPhotoLibrary.shared().presentLimitedLibraryPicker(from: top) { [weak self] _ in
+            Task { @MainActor in self?.scan(force: true) }
+        }
+    }
 
     func refreshAccess() {
         access = switch PhotoLibrary.status {
@@ -77,7 +132,8 @@ final class AppModel {
     func requestAccess() async {
         _ = await PhotoLibrary.requestAccess()
         refreshAccess()
-        if access == .full || access == .limited { scan() }
+        startWatching()
+        if access == .full || access == .limited { scan(force: true) }
     }
 
     // MARK: - Scanning
@@ -132,8 +188,9 @@ final class AppModel {
     func delete(_ ids: [String]) async -> Int64? {
         let unique = Array(Set(ids))
         guard !unique.isEmpty else { return 0 }
-        guard await PhotoLibrary.delete(ids: unique) else { return nil }
-        let bytes = unique.reduce(Int64(0)) { $0 + (result.items[$1]?.bytes ?? 0) }
+        guard let deleted = await performingOwnChanges({ await PhotoLibrary.delete(ids: unique) }) else { return nil }
+        // Anything already deleted elsewhere is dropped from the suggestions but not counted as room made.
+        let bytes = deleted.reduce(Int64(0)) { $0 + (result.items[$1]?.bytes ?? 0) }
         recordCleanup(freed: bytes, removed: Set(unique))
         return bytes
     }
@@ -188,8 +245,7 @@ final class AppModel {
     private func bumpStreak() {
         let today = Self.dayString(Date())
         guard lastCleanDay != today else { return }
-        let yesterday = Self.dayString(Date().addingTimeInterval(-86_400))
-        streak = lastCleanDay == yesterday ? streak + 1 : 1
+        streak = lastCleanDay == Self.yesterday() ? streak + 1 : 1
         lastCleanDay = today
         defaults.set(streak, forKey: Keys.streak)
         defaults.set(today, forKey: Keys.lastClean)
@@ -198,8 +254,8 @@ final class AppModel {
 
     /// The streak as shown: it lapses after a missed day.
     var currentStreak: Int {
-        let today = Self.dayString(Date()), yesterday = Self.dayString(Date().addingTimeInterval(-86_400))
-        return (lastCleanDay == today || lastCleanDay == yesterday) ? streak : 0
+        let today = Self.dayString(Date())
+        return (lastCleanDay == today || lastCleanDay == Self.yesterday()) ? streak : 0
     }
 
     // MARK: - Keep forever and favourites
@@ -238,7 +294,7 @@ final class AppModel {
     }
 
     func favorite(_ id: String) async {
-        await PhotoLibrary.setFavorite(id, true)
+        await performingOwnChanges { await PhotoLibrary.setFavorite(id, true) }
         if var item = result.items[id] { item.isFavorite = true; result.items[id] = item }
         removeFromSuggestions(id)
     }
@@ -286,14 +342,14 @@ final class AppModel {
         Task { await writeMemoryImage() }
     }
 
-    /// Saves one small picture from today's memories for the On This Day widget.
+    /// Saves one picture from today's memories for the On This Day widget, big enough for an iPad medium widget.
     private func writeMemoryImage() async {
         guard let url = WidgetSnapshot.memoryImageURL else { WidgetCenter.shared.reloadAllTimelines(); return }
         let ids = onThisDayIds
         let pick = ids.isEmpty ? nil : ids[ids.count / 2]
         if pick != memoryImageId {
             memoryImageId = pick
-            if let pick, let image = await Thumbnails.shared.image(for: pick, size: CGSize(width: 180, height: 180)),
+            if let pick, let image = await Thumbnails.shared.image(for: pick, size: CGSize(width: 360, height: 360), scale: 2),
                let data = image.jpegData(compressionQuality: 0.8) {
                 try? data.write(to: url, options: .atomic)
             } else {
@@ -325,6 +381,11 @@ final class AppModel {
     func bytes(of ids: some Sequence<String>) -> Int64 { ids.reduce(0) { $0 + (result.items[$1]?.bytes ?? 0) } }
 
     var cloudPlans: [CloudPlan] { cloudProvider == "Google" ? CloudPlans.googleOne : CloudPlans.iCloud }
+
+    /// Calendar yesterday, so the streak survives days that are 23 or 25 hours long.
+    static func yesterday(from date: Date = Date()) -> String {
+        dayString(Calendar.current.date(byAdding: .day, value: -1, to: date) ?? date.addingTimeInterval(-86_400))
+    }
 
     static func dayString(_ date: Date) -> String {
         let f = DateFormatter()

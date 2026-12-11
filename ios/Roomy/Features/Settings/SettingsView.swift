@@ -8,6 +8,7 @@ struct SettingsView: View {
     @Environment(\.openURL) private var openURL
     @State private var showPaywall = false
     @State private var showManage = false
+    @State private var showRefund = false
     @State private var confirmClearKeep = false
     @State private var addingSamples = false
     @State private var sampleMessage: String?
@@ -18,9 +19,25 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 Section {
-                    if model.isPro {
-                        SettingsRow(icon: "checkmark.seal", title: "Roomy Pro is active")
-                        Button("Manage subscription") { showManage = true }
+                    if let plan = model.store.plan {
+                        SettingsRow(icon: "checkmark.seal", title: proTitle(plan))
+                        if let issue = model.store.renewalIssue {
+                            Text(issueText(issue)).font(.footnote).foregroundStyle(Color.roomyDanger)
+                            Button("Update payment") { showManage = true }
+                        } else if let renews = model.store.renewsOn, plan != .lifetime {
+                            LabeledContent(model.store.willAutoRenew ? "Renews" : "Ends",
+                                           value: renews.formatted(date: .abbreviated, time: .omitted))
+                        }
+                        if plan != .lifetime, !model.store.isFamilyShared {
+                            Button("Manage subscription") { showManage = true }
+                        }
+                        if !model.store.isFamilyShared, model.store.activeTransactionID != nil {
+                            Button("Request a refund") { showRefund = true }
+                        }
+                    } else if model.store.renewalIssue == .billingRetry {
+                        Text("Apple couldn't charge your card, so Roomy Pro is paused until the payment is fixed.")
+                            .font(.footnote).foregroundStyle(Color.roomyDanger)
+                        Button("Update payment") { showManage = true }
                     } else {
                         Button { showPaywall = true } label: {
                             SettingsRow(icon: "sparkles", title: "Get Roomy Pro", chevron: true)
@@ -51,7 +68,7 @@ struct SettingsView: View {
                             .font(.footnote).foregroundStyle(Color.roomyMuted)
                     }
                 } header: { Text("Cloud bill check") } footer: {
-                    Text("Based on the size of your photo library on this iPhone. Other files in your cloud aren't counted.")
+                    Text("Based on the size of your photo library on this \(Device.name). Other files in your cloud aren't counted.")
                 }
 
                 Section {
@@ -104,7 +121,7 @@ struct SettingsView: View {
                         }
                     }
                 } header: { Text("Privacy and help") } footer: {
-                    Label("Everything happens on your iPhone. Roomy has no accounts or servers and collects no data.",
+                    Label("Everything happens on your \(Device.name). Roomy has no accounts or servers and collects no data.",
                           systemImage: "lock.fill")
                         .labelStyle(FootnoteLabelStyle())
                 }
@@ -127,11 +144,28 @@ struct SettingsView: View {
             .sheet(isPresented: $showPaywall) { PaywallView() }
             .sheet(item: $infoPage) { InfoSheet(page: $0) }
             .manageSubscriptionsSheet(isPresented: $showManage)
+            .refundRequestSheet(for: model.store.activeTransactionID ?? 0, isPresented: $showRefund) { _ in
+                Task { await model.store.refresh() }
+            }
             .confirmationDialog("Roomy will start suggesting these \(model.keepForever.count) items again.",
                                 isPresented: $confirmClearKeep, titleVisibility: .visible) {
                 Button("Suggest them again", role: .destructive) { model.clearKeepForever() }
             }
         }
+    }
+}
+
+private func proTitle(_ plan: ProPlan) -> String {
+    plan == .lifetime ? "Roomy Pro for life" : "Roomy Pro \(plan.name)"
+}
+
+private func issueText(_ issue: Store.RenewalIssue) -> String {
+    switch issue {
+    case .gracePeriod(let until):
+        let date = until.map { " until \($0.formatted(date: .abbreviated, time: .omitted))" } ?? ""
+        return "Apple couldn't charge your card. Pro keeps working\(date) while you update it."
+    case .billingRetry:
+        return "Apple couldn't charge your card, so Roomy Pro is paused until the payment is fixed."
     }
 }
 

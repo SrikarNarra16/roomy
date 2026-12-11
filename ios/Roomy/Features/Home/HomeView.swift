@@ -55,7 +55,12 @@ extension PileKind {
 struct HomeView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    /// The pushed screens on iPhone, and in narrow iPad windows (Slide Over, a third of Split View).
     @State private var path: [Route] = []
+    /// The screens in the right-hand column when the window is wide enough for a sidebar.
+    @State private var detailPath: [Route] = []
+    @State private var columns: NavigationSplitViewVisibility = .all
     @State private var showSettings = false
     @State private var showPaywall = false
     @State private var appeared = false
@@ -63,32 +68,75 @@ struct HomeView: View {
     @Namespace private var zoom
 
     private var collapsed: Bool { scrollY < -36 }
+    private var wide: Bool { sizeClass == .regular }
 
     var body: some View {
-        NavigationStack(path: $path) {
-            ZStack(alignment: .top) {
-                scroll
-                StatusBarBlur()
-                CompactTitleBar(visible: collapsed) { showSettings = true }
-            }
-            .background(Color.roomyCanvas.ignoresSafeArea())
-            .toolbar(.hidden, for: .navigationBar)
-            .onAppear { appeared = true }
-            .onChange(of: LinkRouter.shared.pending, initial: true) { _, link in open(link) }
-            .navigationDestination(for: Route.self) { route in
-                switch route {
-                case .groups: GroupReviewView().zoomDestination(PileKind.similar, in: zoom)
-                case .pile(let kind): PileReviewView(kind: kind).zoomDestination(kind, in: zoom)
-                case .deck(.onThisDay): DeckView(source: .onThisDay).zoomDestination("memories", in: zoom)
-                case .deck(let source): DeckView(source: source)
-                case .months: MonthPickerView { path.append(.deck($0)) }
-                case .wrapped: WrappedView()
-                }
-            }
+        Group {
+            if wide { split } else { stack }
         }
+        .onChange(of: sizeClass) { _, newValue in
+            // Keep the open screen when the window is resized across the compact and regular widths.
+            if newValue == .regular, !path.isEmpty { detailPath = path; path = [] }
+            if newValue != .regular, !detailPath.isEmpty { path = detailPath; detailPath = [] }
+        }
+        .onChange(of: LinkRouter.shared.pending, initial: true) { _, link in open(link) }
         .sheet(isPresented: $showSettings) { SettingsView() }
         .sheet(isPresented: $showPaywall) { PaywallView() }
         .task { model.scan() }
+    }
+
+    /// iPhone: one stack, with zoom transitions from the tiles.
+    private var stack: some View {
+        NavigationStack(path: $path) {
+            home.navigationDestination(for: Route.self) { destination($0) }
+        }
+    }
+
+    /// iPad and other wide windows: the home screen stays in a sidebar and each pile opens beside it.
+    private var split: some View {
+        NavigationSplitView(columnVisibility: $columns) {
+            home
+                .navigationSplitViewColumnWidth(min: 340, ideal: 400, max: 460)
+                .toolbar(removing: .sidebarToggle)
+        } detail: {
+            NavigationStack(path: $detailPath) {
+                DetailPlaceholder()
+                    .navigationDestination(for: Route.self) { destination($0) }
+            }
+        }
+        .navigationSplitViewStyle(.balanced)
+    }
+
+    private var home: some View {
+        ZStack(alignment: .top) {
+            scroll
+            StatusBarBlur()
+            CompactTitleBar(visible: collapsed) { showSettings = true }
+        }
+        .background(Color.roomyCanvas.ignoresSafeArea())
+        .toolbar(.hidden, for: .navigationBar)
+        .onAppear { appeared = true }
+    }
+
+    @ViewBuilder private func destination(_ route: Route) -> some View {
+        switch route {
+        case .groups: GroupReviewView().zoomDestination(PileKind.similar, in: zoom, enabled: !wide)
+        case .pile(let kind): PileReviewView(kind: kind).zoomDestination(kind, in: zoom, enabled: !wide)
+        case .deck(.onThisDay): DeckView(source: .onThisDay).zoomDestination("memories", in: zoom, enabled: !wide)
+        case .deck(let source): DeckView(source: source)
+        case .months: MonthPickerView { push(.deck($0)) }
+        case .wrapped: WrappedView()
+        }
+    }
+
+    /// Opens a screen from the home list. On a wide window it replaces whatever is in the right-hand column.
+    private func show(_ route: Route) {
+        if wide { detailPath = [route] } else { path.append(route) }
+    }
+
+    /// Opens a screen on top of the current one, like a month from Time Machine.
+    private func push(_ route: Route) {
+        if wide { detailPath.append(route) } else { path.append(route) }
     }
 
     private var scroll: some View {
@@ -102,7 +150,7 @@ struct HomeView: View {
                     if model.access == .limited { LimitedAccessCard().staggered(1, visible: $appeared) }
                     HeroCard().staggered(1, visible: $appeared)
                     MemoriesCard(ids: model.onThisDayIds) {
-                        path.append(model.onThisDayCount > 0 ? .deck(.onThisDay) : .months)
+                        show(model.onThisDayCount > 0 ? .deck(.onThisDay) : .months)
                     }
                     .zoomSource("memories", in: zoom)
                     .staggered(2, visible: $appeared)
@@ -114,13 +162,13 @@ struct HomeView: View {
                     Card(padding: 0) {
                         VStack(spacing: 0) {
                             RowLink(systemImage: "clock.arrow.circlepath", title: "Time Machine",
-                                    subtitle: "Swipe through any month or year") { path.append(.months) }
+                                    subtitle: "Swipe through any month or year") { show(.months) }
                             RowDivider()
                             RowLink(systemImage: "gift", title: "Your \(String(year)) in photos",
-                                    subtitle: "Your year, wrapped") { path.append(.wrapped) }
+                                    subtitle: "Your year, wrapped") { show(.wrapped) }
                             RowDivider()
                             RowLink(systemImage: "person.crop.square", title: "Selfies",
-                                    subtitle: selfieSubtitle) { path.append(.deck(.selfies)) }
+                                    subtitle: selfieSubtitle) { show(.deck(.selfies)) }
                         }
                     }
                     .staggered(11, visible: $appeared)
@@ -158,24 +206,25 @@ struct HomeView: View {
         LinkRouter.shared.pending = nil
         showSettings = false
         showPaywall = false
+        let target: [Route]
         switch link {
-        case .home: path = []
-        case .onThisDay: path = [.deck(.onThisDay)]
-        case .selfies: path = [.deck(.selfies)]
+        case .home: target = []
+        case .onThisDay: target = [.deck(.onThisDay)]
+        case .selfies: target = [.deck(.selfies)]
         case .pile(let slug):
-            guard let kind = PileKind(slug: slug) else { path = []; return }
-            path = [kind == .similar ? .groups : .pile(kind)]
+            if let kind = PileKind(slug: slug) { target = [kind == .similar ? .groups : .pile(kind)] } else { target = [] }
         }
+        if wide { detailPath = target } else { path = target }
     }
 
     private var pilesGrid: some View {
-        let columnCount = typeSize.isAccessibilitySize ? 1 : 2
-        let columns = Array(repeating: GridItem(.flexible(), spacing: Spacing.m, alignment: .top), count: columnCount)
+        // Two tiles side by side in every sidebar and phone width; one at the largest text sizes.
+        let columns = Layout.tileColumns(accessibilityText: typeSize.isAccessibilitySize)
         return LazyVGrid(columns: columns, spacing: Spacing.m) {
             ForEach(Array(PileKind.allCases.enumerated()), id: \.element) { index, kind in
                 PileTile(kind: kind, count: count(kind), bytes: model.pile(kind)?.reclaimableBytes ?? 0,
                          loading: loading(kind)) {
-                    path.append(kind == .similar ? .groups : .pile(kind))
+                    show(kind == .similar ? .groups : .pile(kind))
                 }
                 .zoomSource(kind, in: zoom)
                 .staggered(4 + index, visible: $appeared)
@@ -373,7 +422,7 @@ private struct HeroCard: View {
         #if targetEnvironment(simulator)
         "Mac storage"   // the simulator can only see the Mac's disk
         #else
-        "iPhone storage"
+        "\(Device.name) storage"
         #endif
     }
 
@@ -390,7 +439,7 @@ private struct HeroCard: View {
     private var stageText: String {
         switch model.scanStage {
         case .reading: "Reading your library"
-        case .analysing: "Checking photos on your iPhone"
+        case .analysing: "Checking photos on your \(Device.name)"
         case .grouping: "Finding look-alikes"
         case .done: "Done"
         }
@@ -533,6 +582,7 @@ private struct PileTile: View {
 // MARK: - Small pieces
 
 private struct LimitedAccessCard: View {
+    @Environment(AppModel.self) private var model
     @Environment(\.openURL) private var openURL
     var body: some View {
         Card {
@@ -542,8 +592,9 @@ private struct LimitedAccessCard: View {
                     Text("Roomy can see some of your photos").font(.roomyHeadline).foregroundStyle(Color.roomyInk)
                     Text("Allow full access in Settings to clean your whole library.")
                         .font(.subheadline).foregroundStyle(Color.roomyMuted)
-                    Button("Open Settings") {
-                        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: Spacing.l) { buttons }
+                        VStack(alignment: .leading, spacing: Spacing.s) { buttons }
                     }
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(Color.roomyLink)
@@ -552,11 +603,32 @@ private struct LimitedAccessCard: View {
             }
         }
     }
+
+    @ViewBuilder private var buttons: some View {
+        Button("Choose photos") { model.chooseMorePhotos() }
+        Button("Allow full access") {
+            if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+        }
+    }
+}
+
+/// The right-hand column on iPad before anything is picked.
+private struct DetailPlaceholder: View {
+    var body: some View {
+        ContentUnavailableView {
+            Label("Pick a pile to start", systemImage: "square.grid.2x2")
+        } description: {
+            Text("Look-alikes, blurry shots, screenshots and big videos open here.")
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.roomyCanvas.ignoresSafeArea())
+        .toolbar(.hidden, for: .navigationBar)
+    }
 }
 
 private struct PrivacyFooter: View {
     var body: some View {
-        Label("Everything stays on your iPhone", systemImage: "lock.fill")
+        Label("Everything stays on your \(Device.name)", systemImage: "lock.fill")
             .font(.footnote)
             .foregroundStyle(Color.roomyMuted)
             .frame(maxWidth: .infinity)

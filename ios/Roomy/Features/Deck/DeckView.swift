@@ -51,6 +51,8 @@ struct DeckView: View {
     @State private var preview: PreviewID?
     @State private var done: FreedSummary?
     @State private var armed: Decision?
+    /// True while a card flies away, so a second tap can't decide the same card twice.
+    @State private var deciding = false
 
     var body: some View {
         VStack(spacing: Spacing.m) {
@@ -64,7 +66,9 @@ struct DeckView: View {
                     }
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            // A hand-sized card on iPad and in landscape, centred, rather than one stretched across the window.
+            .frame(maxWidth: Layout.deckWidth, maxHeight: .infinity)
+            .frame(maxWidth: .infinity)
             controls
         }
         .padding(Spacing.m)
@@ -74,6 +78,7 @@ struct DeckView: View {
         .safeAreaInset(edge: .bottom) {
             if !marked.isEmpty {
                 PrimaryButton(title: "Review \(marked.count) marked · \(Format.bytes(model.bytes(of: marked)))") { showReview = true }
+                    .readableWidth(Layout.sheetWidth)
                     .padding(.horizontal, Spacing.m).padding(.bottom, Spacing.s)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
@@ -105,6 +110,8 @@ struct DeckView: View {
                     .font(.subheadline).foregroundStyle(Color.roomyMuted)
             }
         }
+        .frame(maxWidth: Layout.deckWidth)
+        .frame(maxWidth: .infinity)
     }
 
     private func card(_ id: String, depth: Int) -> some View {
@@ -221,6 +228,7 @@ struct DeckView: View {
         }
         .disabled(index >= queue.count)
         .opacity(index >= queue.count ? 0.4 : 1)
+        .frame(maxWidth: .infinity)
     }
 
     private var finished: some View {
@@ -239,11 +247,13 @@ struct DeckView: View {
     // MARK: - Logic
 
     private func decide(_ decision: Decision) {
-        guard let id = queue[safe: index] else { return }
+        guard !deciding, let id = queue[safe: index] else { return }
+        deciding = true
+        // Far enough to leave the widest iPad window, not only a phone screen.
         let fly: CGSize = switch decision {
-        case .delete: CGSize(width: -600, height: drag.height)
-        case .keep: CGSize(width: 600, height: drag.height)
-        case .favorite: CGSize(width: 0, height: -900)
+        case .delete: CGSize(width: -1600, height: drag.height)
+        case .keep: CGSize(width: 1600, height: drag.height)
+        case .favorite: CGSize(width: 0, height: -1600)
         }
         withAnimation(.easeOut(duration: reduceMotion ? 0.01 : 0.22)) { drag = fly }
         history.append((id, decision))
@@ -258,11 +268,12 @@ struct DeckView: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + (reduceMotion ? 0.02 : 0.2)) {
             index += 1
             drag = .zero
+            deciding = false
         }
     }
 
     private func undo() {
-        guard let last = history.popLast() else { return }
+        guard !deciding, let last = history.popLast() else { return }
         if last.decision == .delete { marked.removeAll { $0 == last.id } }
         withAnimation(.roomySpring) { index = max(0, index - 1) }
     }
@@ -286,7 +297,7 @@ private struct MarkedReview: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Spacing.xs), count: 3), spacing: Spacing.xs) {
+                PhotoGrid {
                     ForEach(ids, id: \.self) { id in
                         SelectableThumb(id: id, selected: selected.contains(id), dimUnselected: true, onTap: {
                             if selected.contains(id) { selected.remove(id) } else { selected.insert(id) }

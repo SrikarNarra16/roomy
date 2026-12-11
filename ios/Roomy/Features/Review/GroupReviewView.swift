@@ -5,6 +5,7 @@ import RoomyCore
 /// is marked to delete. Pages hold at most 50 items in total.
 struct GroupReviewView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var page = 0
     @State private var selected: Set<String> = []
     @State private var autoGroups: Set<String> = []
@@ -49,8 +50,12 @@ struct GroupReviewView: View {
                         }
                     }
                 }
-                ForEach(pageGroups) { group in
-                    GroupCard(group: group, selected: $selected) { preview = PreviewID(id: $0) }
+                // One set per row on a phone, two or three side by side on iPad and in landscape.
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: sizeClass == .regular ? 360 : 300), spacing: Spacing.m, alignment: .top)],
+                          spacing: Spacing.m) {
+                    ForEach(pageGroups) { group in
+                        GroupCard(group: group, selected: $selected) { preview = PreviewID(id: $0) }
+                    }
                 }
                 if pages.count > 1 {
                     HStack {

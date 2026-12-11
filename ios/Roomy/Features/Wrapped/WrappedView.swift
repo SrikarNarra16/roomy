@@ -6,6 +6,8 @@ struct WrappedView: View {
     @Environment(AppModel.self) private var model
     @State private var page = 0
     @State private var shareImage: Image?
+    /// Built once per library change, not on every swipe, so a big library stays smooth.
+    @State private var cards: [WrappedCardModel] = []
 
     private var year: Int { Calendar.current.component(.year, from: Date()) }
 
@@ -15,12 +17,15 @@ struct WrappedView: View {
     }
 
     var body: some View {
-        let r = recap
-        let cards = makeCards(r)
         VStack(spacing: Spacing.m) {
             TabView(selection: $page) {
                 ForEach(cards.indices, id: \.self) { i in
-                    WrappedCard(card: cards[i]).padding(.horizontal, Spacing.m).tag(i)
+                    // The same tall shape as the shared picture, centred on iPad and in landscape.
+                    WrappedCard(card: cards[i])
+                        .aspectRatio(9.0 / 16.0, contentMode: .fit)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .padding(.horizontal, Spacing.m)
+                        .tag(i)
                 }
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
@@ -33,6 +38,7 @@ struct WrappedView: View {
                         .background(Color.roomyAccentFill, in: Capsule())
                 }
                 .buttonStyle(PressableStyle())
+                .readableWidth(Layout.sheetWidth)
                 .padding(.horizontal, Spacing.m)
             }
         }
@@ -40,7 +46,11 @@ struct WrappedView: View {
         .background(Color.roomyCanvas.ignoresSafeArea())
         .navigationTitle("\(String(year)) wrapped")
         .navigationBarTitleDisplayMode(.inline)
-        .onAppear { render(cards) }
+        .task(id: "\(model.result.orderedIds.count)-\(model.totalFreed)") {
+            cards = makeCards(recap)
+            if page >= cards.count { page = 0 }
+            render(cards)
+        }
         .onChange(of: page) { _, _ in render(cards) }
     }
 
