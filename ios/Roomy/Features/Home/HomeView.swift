@@ -63,6 +63,7 @@ struct HomeView: View {
     @State private var columns: NavigationSplitViewVisibility = .all
     @State private var showSettings = false
     @State private var showPaywall = false
+    @State private var showRange = false
     @State private var appeared = false
     @State private var scrollY: CGFloat = 0
     @Namespace private var zoom
@@ -82,6 +83,7 @@ struct HomeView: View {
         .onChange(of: LinkRouter.shared.pending, initial: true) { _, link in open(link) }
         .sheet(isPresented: $showSettings) { SettingsView() }
         .sheet(isPresented: $showPaywall) { PaywallView() }
+        .sheet(isPresented: $showRange) { ScanRangeSheet(current: model.scanRange) }
         .task { model.scan() }
     }
 
@@ -149,7 +151,14 @@ struct HomeView: View {
                         .staggered(0, visible: $appeared)
                     if model.access == .limited { LimitedAccessCard().staggered(1, visible: $appeared) }
                     HeroCard().staggered(1, visible: $appeared)
-                    MemoriesCard(ids: model.onThisDayIds) {
+                    Card(padding: 0) {
+                        RowLink(systemImage: "calendar", title: model.scanRange.title(),
+                                subtitle: rangeSubtitle, trailing: "Change") { showRange = true }
+                    }
+                    .accessibilityHint("Choose which photos Roomy scans, by date")
+                    .staggered(1, visible: $appeared)
+                    MemoriesCard(ids: model.onThisDayIds,
+                                 hint: model.scanRange.reachesPastYears() ? nil : "Scan all time to find memories from past years") {
                         show(model.onThisDayCount > 0 ? .deck(.onThisDay) : .months)
                     }
                     .zoomSource("memories", in: zoom)
@@ -194,6 +203,12 @@ struct HomeView: View {
     }
 
     private var year: Int { Calendar.current.component(.year, from: Date()) }
+
+    private var rangeSubtitle: String {
+        let n = model.result.orderedIds.count
+        if model.isScanning && model.showsPartialResults { return "Photos to scan, by date taken" }
+        return n == 1 ? "1 photo or video scanned" : "\(n.formatted()) photos and videos scanned"
+    }
 
     private var selfieSubtitle: String {
         let n = model.result.selfieIds.count
@@ -335,6 +350,9 @@ private struct HeroCard: View {
                 layout {
                     ZStack {
                         StorageRing(used: ringReady ? usedFraction : 0, reclaimable: ringReady ? reclaimFraction : 0)
+                        if model.isScanning {
+                            ScanSweep().transition(.opacity)
+                        }
                         VStack(spacing: 0) {
                             let percent = ringReady ? Int((usedFraction * 100).rounded()) : 0
                             Text("\(percent)%")
@@ -361,10 +379,25 @@ private struct HeroCard: View {
                 }
 
                 if model.isScanning {
-                    VStack(alignment: .leading, spacing: 6) {
-                        ProgressView(value: model.scanFraction).tint(.roomyMint)
-                        Text(stageText).font(.footnote).foregroundStyle(Color.roomyMuted)
+                    VStack(alignment: .leading, spacing: Spacing.s) {
+                        ScanProgressBar(fraction: model.scanFraction)
+                        HStack(spacing: Spacing.s) {
+                            ScanSteps(step: step)
+                            Text(stageText)
+                                .font(.footnote).foregroundStyle(Color.roomyMuted)
+                                .contentTransition(.opacity)
+                                .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
+                            Spacer(minLength: Spacing.s)
+                            let percent = Int((model.scanFraction * 100).rounded(.down))
+                            Text("\(percent)%")
+                                .font(.footnote.weight(.semibold)).foregroundStyle(Color.roomyInk)
+                                .monospacedDigit()
+                                .contentTransition(.numericText(value: Double(percent)))
+                        }
+                        .animation(.roomySnappy, value: model.scanStage)
+                        .animation(.roomySnappy, value: Int(model.scanFraction * 100))
                     }
+                    .transition(.opacity)
                 } else if model.storage.total > 0 {
                     Rectangle().fill(Color.roomyLine).frame(height: 0.5)
                     HStack {
@@ -380,6 +413,26 @@ private struct HeroCard: View {
             }
         }
         .accessibilityElement(children: .combine)
+        .animation(.roomyEntrance, value: model.isScanning)
+        // Light taps as a scan the person is waiting on moves to its next step, and when it finishes.
+        .onChange(of: model.scanStage) { _, stage in
+            guard model.isScanning, model.showsPartialResults, stage == .analysing || stage == .grouping else { return }
+            Haptics.tick()
+        }
+        .onChange(of: model.isScanning) { was, now in
+            guard was, !now, model.showsPartialResults else { return }
+            if model.reclaimable > 0 { Haptics.success() } else { Haptics.tick() }
+        }
+    }
+
+    /// Which of the three steps the scan is on, for the step dots.
+    private var step: Int {
+        switch model.scanStage {
+        case .reading: 0
+        case .analysing: 1
+        case .grouping: 2
+        case .done: 3
+        }
     }
 
     @ViewBuilder private var headline: some View {
@@ -414,7 +467,9 @@ private struct HeroCard: View {
         case .scanning: nil
         case .tidy: "Nothing to clear right now"
         case .empty:
-            model.access == .limited ? "Allow access to more photos to start" : "Roomy finds room as your library grows"
+            if model.access == .limited { "Allow access to more photos to start" }
+            else if !model.scanRange.isAllTime { "No photos from \(model.scanRange.phrase()). Try a longer range below." }
+            else { "Roomy finds room as your library grows" }
         }
     }
 
@@ -450,6 +505,8 @@ private struct HeroCard: View {
 
 private struct MemoriesCard: View {
     let ids: [String]
+    /// Said instead of the usual line when the scan range can't reach past years.
+    var hint: String?
     let action: () -> Void
 
     var body: some View {
@@ -487,7 +544,8 @@ private struct MemoriesCard: View {
     }
 
     private var subtitle: String {
-        ids.isEmpty ? "Swipe through any month in the Time Machine" : "Swipe left to clear, right to keep"
+        if !ids.isEmpty { return "Swipe left to clear, right to keep" }
+        return hint ?? "Swipe through any month in the Time Machine"
     }
 }
 
@@ -532,7 +590,7 @@ private struct PileTile: View {
                 HStack(alignment: .top) {
                     IconTile(systemImage: kind.icon, muted: isEmpty)
                     Spacer()
-                    if loading { ProgressView().controlSize(.small) }
+                    if loading { ProgressView().controlSize(.small).tint(Color.roomyMint) }
                 }
                 Spacer(minLength: Spacing.s)
                 Text(kind.shortTitle)

@@ -45,7 +45,8 @@ struct DeckView: View {
     @State private var queue: [String] = []
     @State private var index = 0
     @State private var marked: [String] = []
-    @State private var history: [(id: String, decision: Decision)] = []
+    /// What was decided, in order, and whether the photo was a favourite before, so undo can put it back.
+    @State private var history: [(id: String, decision: Decision, wasFavorite: Bool)] = []
     @State private var drag: CGSize = .zero
     @State private var showReview = false
     @State private var preview: PreviewID?
@@ -85,7 +86,11 @@ struct DeckView: View {
         }
         .animation(.roomySpring, value: marked.count)
         .sheet(isPresented: $showReview) {
-            MarkedReview(ids: $marked) { freed, count in done = FreedSummary(bytes: freed, count: count) }
+            MarkedReview(ids: $marked) { freed, count in
+                // Deleted photos can't come back as cards, so undo starts again from here.
+                history = []
+                done = FreedSummary(bytes: freed, count: count)
+            }
         }
         .sheet(item: $preview) { MediaPreview(id: $0.id) }
         .sheet(item: $done) { DoneView(freed: $0.bytes, count: $0.count) }
@@ -256,7 +261,7 @@ struct DeckView: View {
         case .favorite: CGSize(width: 0, height: -1600)
         }
         withAnimation(.easeOut(duration: reduceMotion ? 0.01 : 0.22)) { drag = fly }
-        history.append((id, decision))
+        history.append((id, decision, model.result.items[id]?.isFavorite ?? false))
         if decision == .delete { marked.append(id) }
         if decision == .favorite { Task { await model.favorite(id) } }
         switch decision {
@@ -275,6 +280,8 @@ struct DeckView: View {
     private func undo() {
         guard !deciding, let last = history.popLast() else { return }
         if last.decision == .delete { marked.removeAll { $0 == last.id } }
+        if last.decision == .favorite, !last.wasFavorite { Task { await model.unfavorite(last.id) } }
+        model.noteUnreviewed()
         withAnimation(.roomySpring) { index = max(0, index - 1) }
     }
 
@@ -375,6 +382,10 @@ struct MonthPickerView: View {
     var body: some View {
         let data = rows
         List {
+            if !model.scanRange.isAllTime {
+                Text("Showing photos from \(model.scanRange.phrase()). Pick All time on the home screen to see every month.")
+                    .font(.footnote).foregroundStyle(Color.roomyMuted)
+            }
             Button { onPick(.selfies) } label: {
                 Label { Text("Selfies").foregroundStyle(Color.roomyInk) } icon: { Image(systemName: "person.crop.square").foregroundStyle(Color.roomyMint) }
             }

@@ -103,6 +103,25 @@ enum Analyzer {
         }
     }
 
+    /// Runs `basic` on a background queue so several photos can be measured at once without tying up
+    /// Swift's shared worker threads, which the image loading would otherwise block while it waits.
+    static func basicInBackground(_ asset: PHAsset, wantFeature: Bool, wantFaces: Bool,
+                                  isScreenshot: Bool) async -> (Analysis, CGImage)? {
+        await withCheckedContinuation { continuation in
+            workQueue.async {
+                continuation.resume(returning: basic(asset, wantFeature: wantFeature, wantFaces: wantFaces,
+                                                     isScreenshot: isScreenshot))
+            }
+        }
+    }
+
+    private static let workQueue = DispatchQueue(label: "roomy.analyse", qos: .utility, attributes: .concurrent)
+
+    /// How many photos are measured at the same time. Leaves a core free so the app stays smooth.
+    static var parallelWidth: Int {
+        min(4, max(2, ProcessInfo.processInfo.activeProcessorCount - 2))
+    }
+
     /// Apple's on-device aesthetics model (iOS 18+). Returns a 0...1 score and whether it's a "utility" image.
     static func aesthetics(_ image: CGImage) async -> (score: Double, isUtility: Bool)? {
         if #available(iOS 18.0, *) {

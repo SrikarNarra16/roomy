@@ -30,7 +30,58 @@ struct ScanResult: Sendable {
     /// Photos Roomy couldn't look at because neither the original nor a preview was on the phone.
     var unreadable = 0
 
-    var reclaimableBytes: Int64 { Piles.total(PileKind.allCases.compactMap { piles[$0] }) }
+    /// Room the piles could make, counting each item once and at its own size. A video that is both a
+    /// look-alike and large counts as a delete, since deleting frees more than compressing.
+    var reclaimableBytes: Int64 {
+        var seen = Set<String>()
+        var sum: Int64 = 0
+        let order: [PileKind] = [.similar, .blurry, .screenshots, .expiredScreenshots, .largeVideos, .livePhotos]
+        for kind in order {
+            guard let pile = piles[kind] else { continue }
+            for id in pile.itemIds where seen.insert(id).inserted {
+                sum += Self.saving(of: items[id], in: kind)
+            }
+        }
+        return sum
+    }
+
+    /// What clearing one item from a pile saves: the whole file, half a large video, or a Live Photo's video part.
+    static func saving(of item: MediaItem?, in kind: PileKind) -> Int64 {
+        guard let item else { return 0 }
+        switch kind {
+        case .largeVideos: return Int64(Double(item.bytes) * Piles.compressionSavingRatio)
+        case .livePhotos: return item.livePhotoVideoBytes
+        default: return item.bytes
+        }
+    }
+
+    /// Takes items out of the suggestions but keeps them in the library, for photos the person just
+    /// favourited or chose to keep forever.
+    mutating func unsuggest(_ ids: Set<String>) {
+        guard !ids.isEmpty else { return }
+        groups = groups.compactMap { g in
+            let deletes = g.deleteIds.filter { !ids.contains($0) }
+            let members = g.ids.filter { !ids.contains($0) || $0 == g.keepId }
+            guard !deletes.isEmpty, members.count >= 2 else { return nil }
+            return SimilarGroup(id: g.id, kind: g.kind, ids: members, keepId: g.keepId, deleteIds: deletes,
+                                reclaimableBytes: deletes.reduce(0) { $0 + (items[$1]?.bytes ?? 0) })
+        }
+        for (kind, pile) in piles where kind != .similar {
+            let left = pile.itemIds.filter { !ids.contains($0) }
+            guard left.count != pile.itemIds.count else { continue }
+            piles[kind] = Pile(kind: kind, itemIds: left, reclaimableBytes: left.reduce(0) { $0 + Self.saving(of: items[$1], in: kind) })
+        }
+        if piles[.similar] != nil {
+            piles[.similar] = Pile(kind: .similar, itemIds: groups.flatMap(\.deleteIds),
+                                   reclaimableBytes: groups.reduce(0) { $0 + $1.reclaimableBytes })
+        }
+        for id in ids { reasons.removeValue(forKey: id) }
+    }
+
+    /// Every item suggested anywhere, for checks after a change.
+    var suggestedIds: Set<String> {
+        Set(piles.values.flatMap(\.itemIds)).union(groups.flatMap(\.deleteIds))
+    }
 
     /// Removes deleted or replaced items everywhere, so the UI updates without a rescan.
     mutating func remove(_ ids: Set<String>) {
@@ -52,12 +103,7 @@ struct ScanResult: Sendable {
         }
         for (kind, pile) in piles {
             let left = pile.itemIds.filter { !ids.contains($0) }
-            let ratio: Double = kind == .largeVideos ? Piles.compressionSavingRatio : 1
-            let bytes: Int64 = left.reduce(0) { sum, id in
-                guard let m = items[id] else { return sum }
-                return sum + (kind == .livePhotos ? m.livePhotoVideoBytes : Int64(Double(m.bytes) * ratio))
-            }
-            piles[kind] = Pile(kind: kind, itemIds: left, reclaimableBytes: bytes)
+            piles[kind] = Pile(kind: kind, itemIds: left, reclaimableBytes: left.reduce(0) { $0 + Self.saving(of: items[$1], in: kind) })
         }
         if piles[.similar] != nil {
             piles[.similar] = Pile(kind: .similar, itemIds: groups.flatMap(\.deleteIds),
@@ -89,63 +135,99 @@ struct ScanEngine {
 
     let cache: AnalysisCache
     let keepForever: Set<String>
+    /// Only photos taken in this range are read and analysed.
+    var range: ScanRange = .allTime
+
+    /// One photo or video to measure.
+    private struct Job {
+        let asset: PHAsset
+        let item: MediaItem
+        let wantFeature: Bool
+        let wantFaces: Bool
+    }
+
+    /// How often partial results go to the screen while a scan runs.
+    static let updateInterval: Duration = .milliseconds(300)
 
     func run(update: @escaping @Sendable (ScanProgress) -> Void) async -> ScanResult {
         var result = ScanResult()
+        let clock = ContinuousClock()
+        var lastUpdate = clock.now
 
-        // 1. Read the library (fast piles appear straight after this).
-        let fetch = PhotoLibrary.fetchAll()
-        var assets: [String: PHAsset] = [:]
+        // 1. Read the library, newest first. Sizes come from the cache when a photo hasn't changed since the
+        //    last scan; the rest are read several at a time. The quick piles fill in while this runs.
+        let fetch = PhotoLibrary.fetchAll(range: range)
         var ordered: [PHAsset] = []
         ordered.reserveCapacity(fetch.count)
         fetch.enumerateObjects { a, _, _ in ordered.append(a) }
+        var assets: [String: PHAsset] = [:]
+        assets.reserveCapacity(ordered.count)
+        result.items.reserveCapacity(ordered.count)
+        result.orderedIds.reserveCapacity(ordered.count)
         let total = max(ordered.count, 1)
-        for (i, asset) in ordered.enumerated() {
-            let item = PhotoLibrary.mediaItem(for: asset, keepForever: keepForever)
-            assets[item.id] = asset
-            result.items[item.id] = item
-            result.orderedIds.append(item.id)
-            result.libraryBytes += item.bytes
-            if i % 400 == 0 {
-                if Task.isCancelled { return result }
-                update(ScanProgress(stage: .reading, fraction: 0.25 * Double(i) / Double(total), partial: nil))
+        let knownSizes = await cache.sizeSnapshot()
+        var freshSizes: [String: CachedSize] = [:]
+        for start in stride(from: 0, to: ordered.count, by: 400) {
+            if Task.isCancelled { return result }
+            let chunk = Array(ordered[start..<min(start + 400, ordered.count)])
+            for (asset, size) in zip(chunk, Self.readSizes(chunk, cached: knownSizes)) {
+                let item = PhotoLibrary.mediaItem(for: asset, keepForever: keepForever,
+                                                  total: size.total, pairedVideo: size.pairedVideo)
+                if let fresh = size.fresh { freshSizes[item.id] = fresh }
+                assets[item.id] = asset
+                result.items[item.id] = item
+                result.orderedIds.append(item.id)
+                result.libraryBytes += item.bytes
+            }
+            if clock.now - lastUpdate > Self.updateInterval {
+                lastUpdate = clock.now
+                Self.buildFastPiles(&result)
+                update(ScanProgress(stage: .reading, fraction: Self.readShare * Double(result.orderedIds.count) / Double(total),
+                                    partial: result))
             }
         }
-        result.selfieIds = Self.selfieIds()
+        await cache.storeSizes(freshSizes)
+        let readItems = result.items
+        result.selfieIds = Self.selfieIds().filter { readItems[$0] != nil }
         let all = result.orderedIds.compactMap { result.items[$0] }
-        result.piles[.largeVideos] = Piles.largeVideos(all)
-        result.piles[.livePhotos] = Piles.livePhotos(all)
-        result.piles[.screenshots] = Piles.screenshots(all)
-        update(ScanProgress(stage: .analysing, fraction: 0.25, partial: result))
+        Self.buildFastPiles(&result)
+        lastUpdate = clock.now
+        update(ScanProgress(stage: .analysing, fraction: Self.readShare, partial: result))
 
         // 2. Work out which items need a feature print: only those taken close in time to another.
         let photoCandidates = Self.neighbours(all.filter { $0.kind == .photo }, gap: Self.photoGapSec)
         let videoCandidates = Self.neighbours(all.filter { $0.kind == .video }, gap: Self.videoGapSec)
 
-        // 3. Analyse, newest first, reusing the cache.
-        var analyses: [String: Analysis] = [:]
-        for (i, item) in all.enumerated() {
-            if Task.isCancelled { break }
+        // 3. Analyse, newest first, a few at a time, reusing the cache.
+        let jobs = all.compactMap { item -> Job? in
             let isPhoto = item.kind == .photo
             let wantFeature = isPhoto ? photoCandidates.contains(item.id) : videoCandidates.contains(item.id)
-            guard isPhoto || wantFeature, let asset = assets[item.id] else { continue }
-            if let a = await analyse(asset, item: item, wantFeature: wantFeature, wantFaces: wantFeature && isPhoto) {
-                analyses[item.id] = a
-                if let raw = a.screenshotKind, let kind = ScreenshotRules.Kind(rawValue: raw), kind != .none {
+            guard isPhoto || wantFeature, let asset = assets[item.id] else { return nil }
+            return Job(asset: asset, item: item, wantFeature: wantFeature, wantFaces: wantFeature && isPhoto)
+        }
+        var analyses: [String: Analysis] = [:]
+        analyses.reserveCapacity(jobs.count)
+        await analyseAll(jobs) { item, analysis, done in
+            if let analysis {
+                analyses[item.id] = analysis
+                if let raw = analysis.screenshotKind, let kind = ScreenshotRules.Kind(rawValue: raw), kind != .none {
                     result.screenshotKinds[item.id] = kind
                 }
-            } else if isPhoto {
+            } else if item.kind == .photo {
                 result.unreadable += 1
             }
-            if i % 300 == 299 {
+            if clock.now - lastUpdate > Self.updateInterval {
+                lastUpdate = clock.now
                 Self.buildQualityPiles(&result, analyses: analyses)
-                update(ScanProgress(stage: .analysing, fraction: 0.25 + 0.6 * Double(i) / Double(all.count), partial: result))
+                let share = Double(done) / Double(max(jobs.count, 1))
+                update(ScanProgress(stage: .analysing, fraction: Self.readShare + Self.analyseShare * share, partial: result))
             }
         }
+        if Task.isCancelled { return result }
         Self.buildQualityPiles(&result, analyses: analyses)
 
         // 4. Group look-alikes and bursts and pick the best shot in each.
-        update(ScanProgress(stage: .grouping, fraction: 0.88, partial: result))
+        update(ScanProgress(stage: .grouping, fraction: Self.readShare + Self.analyseShare, partial: result))
         var groups: [SimilarGroup] = []
         var reasons = result.reasons
         let byId = result.items
@@ -155,27 +237,87 @@ struct ScanEngine {
                         analyses: analyses, items: byId, reasons: &reasons)
         result.reasons = reasons
         groups += await bursts(ordered, result: &result)
+        if Task.isCancelled { return result }
         result.groups = groups.sorted { $0.reclaimableBytes > $1.reclaimableBytes }
         result.piles[.similar] = Pile(kind: .similar, itemIds: result.groups.flatMap(\.deleteIds),
                                       reclaimableBytes: result.groups.reduce(0) { $0 + $1.reclaimableBytes })
 
-        await cache.prune(keeping: Set(result.items.keys))
+        // A date range only sees part of the library, so the cache keeps everything that still exists.
+        let keep = range.isAllTime ? Set(result.items.keys) : PhotoLibrary.allIds().union(result.items.keys)
+        await cache.prune(keeping: keep)
         await cache.save()
         update(ScanProgress(stage: .done, fraction: 1, partial: result))
         return result
     }
 
+    /// Share of the progress bar for reading the library, then for analysing; grouping takes the rest.
+    static let readShare = 0.15
+    static let analyseShare = 0.75
+
     // MARK: - Steps
 
+    /// File sizes for a batch of assets, from the cache where possible and otherwise read in parallel.
+    private static func readSizes(_ assets: [PHAsset], cached: [String: CachedSize])
+        -> [(total: Int64, pairedVideo: Int64, fresh: CachedSize?)] {
+        typealias Size = (total: Int64, pairedVideo: Int64, fresh: CachedSize?)
+        var out = [Size](repeating: (0, 0, nil), count: assets.count)
+        guard !assets.isEmpty else { return out }
+        out.withUnsafeMutableBufferPointer { buffer in
+            guard let base = buffer.baseAddress else { return }
+            DispatchQueue.concurrentPerform(iterations: assets.count) { i in
+                base[i] = PhotoLibrary.sizes(of: assets[i], cached: cached[assets[i].localIdentifier])
+            }
+        }
+        return out
+    }
+
+    /// Large videos, Live Photos and screenshots only need what Photos already knows, so they come first.
+    private static func buildFastPiles(_ result: inout ScanResult) {
+        let all = result.orderedIds.compactMap { result.items[$0] }
+        result.piles[.largeVideos] = Piles.largeVideos(all)
+        result.piles[.livePhotos] = Piles.livePhotos(all)
+        result.piles[.screenshots] = Piles.screenshots(all)
+    }
+
+    /// Measures items a few at a time and hands each answer back as it arrives, roughly newest first.
+    private func analyseAll(_ jobs: [Job], onEach: (MediaItem, Analysis?, _ done: Int) -> Void) async {
+        guard !jobs.isEmpty else { return }
+        let width = Analyzer.parallelWidth
+        await withTaskGroup(of: (Int, Analysis?).self) { group in
+            var next = 0
+            while next < min(width, jobs.count) {
+                let index = next, job = jobs[index]
+                group.addTask {
+                    (index, await analyse(job.asset, item: job.item, wantFeature: job.wantFeature, wantFaces: job.wantFaces))
+                }
+                next += 1
+            }
+            var done = 0
+            for await (index, analysis) in group {
+                done += 1
+                onEach(jobs[index].item, analysis, done)
+                // When cancelled, let the photos already started finish and start no more.
+                guard !Task.isCancelled, next < jobs.count else { continue }
+                let nextIndex = next, job = jobs[nextIndex]
+                group.addTask {
+                    (nextIndex, await analyse(job.asset, item: job.item, wantFeature: job.wantFeature, wantFaces: job.wantFaces))
+                }
+                next += 1
+            }
+        }
+    }
+
     private func analyse(_ asset: PHAsset, item: MediaItem, wantFeature: Bool, wantFaces: Bool) async -> Analysis? {
-        if let cached = await cache.get(item.id),
+        let modified = PhotoLibrary.modified(asset)
+        if let cached = await cache.get(item.id, modified: modified),
            !wantFeature || cached.feature != nil || cached.dhashBits != nil,
            !item.isScreenshot || cached.screenshotKind != nil {
             return cached
         }
-        guard let basic = Analyzer.basic(asset, wantFeature: wantFeature, wantFaces: wantFaces,
-                                         isScreenshot: item.isScreenshot) else { return nil }
+        guard let basic = await Analyzer.basicInBackground(asset, wantFeature: wantFeature, wantFaces: wantFaces,
+                                                           isScreenshot: item.isScreenshot) else { return nil }
         var analysis = basic.0
+        analysis.modified = modified
         // Apple's aesthetics model is slower, so it runs for look-alikes (to pick the best shot) and for
         // photos that would otherwise be called blurry or dark (so a good-looking shot is never suggested).
         let mightBeFlagged = !item.isScreenshot
@@ -313,6 +455,7 @@ struct ScanEngine {
             guard frames.count >= 2 else { continue }
             var ids: [String] = []
             var analyses: [String: Analysis] = [:]
+            var jobs: [Job] = []
             var frameAssets: [PHAsset] = []
             frames.enumerateObjects { a, _, _ in frameAssets.append(a) }
             for frame in frameAssets {
@@ -320,7 +463,10 @@ struct ScanEngine {
                 if frame.burstSelectionTypes.contains(.userPick) { item.keepForever = true }
                 result.items[item.id] = item
                 ids.append(item.id)
-                if let a = await analyse(frame, item: item, wantFeature: false, wantFaces: true) { analyses[item.id] = a }
+                jobs.append(Job(asset: frame, item: item, wantFeature: false, wantFaces: true))
+            }
+            await analyseAll(jobs) { item, analysis, _ in
+                if let analysis { analyses[item.id] = analysis }
             }
             for chunk in ids.chunked(Self.maxGroupSize) {
                 if let g = makeGroup(chunk, kind: .burst, analyses: analyses, items: result.items) { groups.append(g) }

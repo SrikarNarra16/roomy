@@ -19,6 +19,12 @@ final class AppModel {
     private(set) var scanFraction = 0.0
     private(set) var scanStage: ScanProgress.Stage = .reading
     private(set) var lastScan: Date?
+    /// Which photos scans look at, by date. Saved between launches.
+    private(set) var scanRange: ScanRange
+    /// Whether results show while a scan runs: on the first scan and after the range changes, when the
+    /// person is waiting on it. A routine rescan keeps the last results on screen until the new ones are
+    /// complete, so the counts don't drop and climb back.
+    private(set) var showsPartialResults = true
     private(set) var storage = DeviceStorage.current()
 
     // Progress the person has made
@@ -37,6 +43,14 @@ final class AppModel {
     @ObservationIgnored private var quota: QuotaState
     @ObservationIgnored private var lastCleanDay: String
     @ObservationIgnored private var scanTask: Task<Void, Never>?
+    @ObservationIgnored private var scanWorker: Task<ScanResult, Never>?
+    /// Bumped for every scan, so results from a scan that was replaced are ignored.
+    @ObservationIgnored private var scanGeneration = 0
+    /// Something asked for a fresh scan while one was running; it starts as soon as that one ends.
+    @ObservationIgnored private var rescanWhenDone = false
+    /// Deleted, favourited or kept-forever while a scan was running, so they're taken out of its results too.
+    @ObservationIgnored private var removedDuringScan = Set<String>()
+    @ObservationIgnored private var unsuggestedDuringScan = Set<String>()
     @ObservationIgnored private let cache = AnalysisCache()
     @ObservationIgnored private let defaults = UserDefaults.standard
     @ObservationIgnored private var libraryChanged = false
@@ -49,7 +63,7 @@ final class AppModel {
     private enum Keys {
         static let onboarded = "onboarded", haptics = "haptics", cloud = "cloudProvider", keep = "keepForever"
         static let quota = "quota", freed = "totalFreed", streak = "streak", lastClean = "lastCleanDay"
-        static let reviewed = "reviewedToday", reviewedDay = "reviewedDay"
+        static let reviewed = "reviewedToday", reviewedDay = "reviewedDay", range = "scanRange"
     }
 
     init() {
@@ -57,6 +71,11 @@ final class AppModel {
         hapticsOn = defaults.object(forKey: Keys.haptics) as? Bool ?? true
         cloudProvider = defaults.string(forKey: Keys.cloud) ?? "iCloud"
         keepForever = Set(defaults.stringArray(forKey: Keys.keep) ?? [])
+        if let data = defaults.data(forKey: Keys.range), let range = try? JSONDecoder().decode(ScanRange.self, from: data) {
+            scanRange = range
+        } else {
+            scanRange = .allTime
+        }
         totalFreed = Int64(defaults.integer(forKey: Keys.freed))
         streak = defaults.integer(forKey: Keys.streak)
         lastCleanDay = defaults.string(forKey: Keys.lastClean) ?? ""
@@ -77,7 +96,8 @@ final class AppModel {
         guard watcher == nil, access == .full || access == .limited else { return }
         watcher = PhotoLibrary.ChangeWatcher { [weak self] in
             Task { @MainActor in
-                guard let self, !self.isScanning, self.ownChanges == 0, Date() > self.ownChangesUntil else { return }
+                // A change during a scan counts too: the scan may already have read past it.
+                guard let self, self.ownChanges == 0, Date() > self.ownChangesUntil else { return }
                 self.libraryChanged = true
             }
         }
@@ -102,10 +122,37 @@ final class AppModel {
         // Prices that failed to load offline get another try; otherwise just re-check access (renewals, refunds).
         Task { if store.loadState == .failed { await store.load() } else { await store.refresh() } }
         guard hasOnboarded else { return }
-        // A change in photo access (say limited to full) or edits made in Photos mean the old results are stale.
-        let stale = before != access || libraryChanged
-        libraryChanged = false
-        scan(force: stale)
+        if access == .denied || access == .unknown {
+            // Access was turned off in Settings: forget what the last scan found, here and in the widgets.
+            stopScanning()
+            if !result.orderedIds.isEmpty {
+                result = ScanResult()
+                publishWidgets()
+            }
+            return
+        }
+        startWatching()
+        if before != access {
+            // Different photos are visible now (say limited to full), so start over rather than show old ones.
+            libraryChanged = false
+            scan(restart: true)
+        } else {
+            // Edits made in Photos mean the old results are stale.
+            let stale = libraryChanged
+            libraryChanged = false
+            scan(force: stale)
+        }
+    }
+
+    /// Stops a running scan and drops its results.
+    private func stopScanning() {
+        guard isScanning else { return }
+        scanGeneration += 1
+        scanWorker?.cancel()
+        scanTask?.cancel()
+        scanWorker = nil
+        isScanning = false
+        rescanWhenDone = false
     }
 
     /// Lets the person add photos to a limited selection without leaving the app.
@@ -116,7 +163,8 @@ final class AppModel {
         var top = root
         while let presented = top.presentedViewController { top = presented }
         PHPhotoLibrary.shared().presentLimitedLibraryPicker(from: top) { [weak self] _ in
-            Task { @MainActor in self?.scan(force: true) }
+            // A different set of photos is visible now, so start over.
+            Task { @MainActor in self?.scan(restart: true) }
         }
     }
 
@@ -139,13 +187,36 @@ final class AppModel {
     // MARK: - Scanning
 
     /// Starts a scan unless one is running. Results stream in as they're found.
-    func scan(force: Bool = false) {
-        guard access == .full || access == .limited, !isScanning else { return }
-        if !force, let lastScan, Date().timeIntervalSince(lastScan) < 300 { return }
+    /// - Parameters:
+    ///   - force: scan even if the last scan was moments ago. If a scan is running, another follows it.
+    ///   - restart: stop a running scan and start again now, for when what to scan has changed.
+    func scan(force: Bool = false, restart: Bool = false) {
+        guard access == .full || access == .limited else { return }
+        if isScanning {
+            if restart {
+                scanWorker?.cancel()
+                scanTask?.cancel()
+                isScanning = false
+            } else {
+                if force { rescanWhenDone = true }
+                return
+            }
+        } else if !force && !restart, let lastScan, Date().timeIntervalSince(lastScan) < 300 {
+            return
+        }
+        rescanWhenDone = false
+        removedDuringScan = []
+        unsuggestedDuringScan = []
+        scanGeneration += 1
+        let generation = scanGeneration
+        // Show results as they come on the first scan and when the range changed; otherwise keep the old ones.
+        showsPartialResults = restart || result.orderedIds.isEmpty
+        if restart { result = ScanResult() }
         isScanning = true
         scanFraction = 0
+        scanStage = .reading
         storage = DeviceStorage.current()
-        let engine = ScanEngine(cache: cache, keepForever: keepForever)
+        let engine = ScanEngine(cache: cache, keepForever: keepForever, range: scanRange)
         // The heavy work runs on a background task and streams progress back.
         // This outer task stays on the main actor, so `self` is never touched
         // from concurrent code (safe under Swift 6 strict concurrency).
@@ -155,30 +226,51 @@ final class AppModel {
             continuation.finish()
             return final
         }
+        scanWorker = worker
         scanTask = Task { [weak self] in
             for await progress in updates {
-                self?.apply(progress)
+                guard let self, generation == self.scanGeneration else { break }
+                self.apply(progress)
             }
             let final = await worker.value
-            guard let self else { return }
-            self.result = final
+            guard let self, generation == self.scanGeneration, !Task.isCancelled else { return }
+            self.result = self.reconciled(final)
             self.isScanning = false
+            self.scanStage = .done
             self.scanFraction = 1
             self.lastScan = Date()
+            self.scanWorker = nil
             self.publishWidgets()
+            if self.rescanWhenDone { self.scan(force: true) }
         }
+    }
+
+    /// Shows only photos from `range` from now on, and scans again.
+    func setScanRange(_ range: ScanRange) {
+        guard range != scanRange else { return }
+        scanRange = range
+        if let data = try? JSONEncoder().encode(range) { defaults.set(data, forKey: Keys.range) }
+        scan(restart: true)
     }
 
     private func apply(_ progress: ScanProgress) {
         guard isScanning else { return }
         scanStage = progress.stage
         scanFraction = max(scanFraction, progress.fraction)
-        if let partial = progress.partial { result = partial }
+        if showsPartialResults, let partial = progress.partial { result = reconciled(partial) }
+    }
+
+    /// A scan's results, minus anything deleted, favourited or kept forever since the scan started.
+    private func reconciled(_ scanned: ScanResult) -> ScanResult {
+        var r = scanned
+        r.remove(removedDuringScan)
+        r.unsuggest(unsuggestedDuringScan)
+        return r
     }
 
     func clearCache() async {
         await cache.clear()
-        scan(force: true)
+        scan(restart: true)
     }
 
     // MARK: - Deleting
@@ -227,6 +319,7 @@ final class AppModel {
 
     private func recordCleanup(freed: Int64, removed: Set<String>) {
         result.remove(removed)
+        if isScanning { removedDuringScan.formUnion(removed) }
         storage = DeviceStorage.current()
         totalFreed += freed
         defaults.set(Int(totalFreed), forKey: Keys.freed)
@@ -240,6 +333,13 @@ final class AppModel {
         defaults.set(reviewedToday, forKey: Keys.reviewed)
         defaults.set(Self.dayString(Date()), forKey: Keys.reviewedDay)
         if reviewedToday >= 10 { bumpStreak() }
+    }
+
+    /// Takes back one swipe-deck decision that was undone, so an undo and a second swipe count once.
+    func noteUnreviewed() {
+        guard reviewedToday > 0, defaults.string(forKey: Keys.reviewedDay) == Self.dayString(Date()) else { return }
+        reviewedToday -= 1
+        defaults.set(reviewedToday, forKey: Keys.reviewed)
     }
 
     private func bumpStreak() {
@@ -277,26 +377,21 @@ final class AppModel {
     }
 
     private func removeFromSuggestions(_ id: String) {
-        for (kind, pile) in result.piles where pile.itemIds.contains(id) {
-            var p = pile
-            p.itemIds.removeAll { $0 == id }
-            let bytes = result.items[id]?.bytes ?? 0
-            p.reclaimableBytes = max(p.reclaimableBytes - (kind == .largeVideos ? bytes / 2 : bytes), 0)
-            result.piles[kind] = p
-        }
-        result.groups = result.groups.compactMap { g in
-            guard g.deleteIds.contains(id) else { return g }
-            let deletes = g.deleteIds.filter { $0 != id }
-            guard !deletes.isEmpty else { return nil }
-            return SimilarGroup(id: g.id, kind: g.kind, ids: g.ids, keepId: g.keepId, deleteIds: deletes,
-                                reclaimableBytes: g.reclaimableBytes - (result.items[id]?.bytes ?? 0))
-        }
+        result.unsuggest([id])
+        if isScanning { unsuggestedDuringScan.insert(id) }
+        publishWidgets()
     }
 
     func favorite(_ id: String) async {
         await performingOwnChanges { await PhotoLibrary.setFavorite(id, true) }
         if var item = result.items[id] { item.isFavorite = true; result.items[id] = item }
         removeFromSuggestions(id)
+    }
+
+    /// Takes back a favourite made in the swipe deck. It comes back into the piles on the next scan.
+    func unfavorite(_ id: String) async {
+        await performingOwnChanges { await PhotoLibrary.setFavorite(id, false) }
+        if var item = result.items[id] { item.isFavorite = false; result.items[id] = item }
     }
 
     // MARK: - Free allowance

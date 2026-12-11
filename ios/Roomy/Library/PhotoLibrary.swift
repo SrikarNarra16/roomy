@@ -11,14 +11,33 @@ enum PhotoLibrary {
         await PHPhotoLibrary.requestAuthorization(for: .readWrite)
     }
 
-    /// All visible photos and videos, newest first.
-    static func fetchAll() -> PHFetchResult<PHAsset> {
+    /// All visible photos and videos taken within `range`, newest first. Photos filters by date itself,
+    /// so a short range never reads the rest of the library.
+    static func fetchAll(range: ScanRange = .allTime, now: Date = Date()) -> PHFetchResult<PHAsset> {
         let options = PHFetchOptions()
         options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
         options.includeHiddenAssets = false
-        options.predicate = NSPredicate(format: "mediaType == %d || mediaType == %d",
-                                        PHAssetMediaType.image.rawValue, PHAssetMediaType.video.rawValue)
+        var predicates = [NSPredicate(format: "mediaType == %d || mediaType == %d",
+                                      PHAssetMediaType.image.rawValue, PHAssetMediaType.video.rawValue)]
+        let bounds = range.bounds(now: now)
+        if let start = bounds.start { predicates.append(NSPredicate(format: "creationDate >= %@", start as NSDate)) }
+        if let end = bounds.end { predicates.append(NSPredicate(format: "creationDate < %@", end as NSDate)) }
+        options.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: predicates)
         return PHAsset.fetchAssets(with: options)
+    }
+
+    /// Every visible photo and video id, for tidying the caches. Ids only, so it's quick even for big libraries.
+    static func allIds() -> Set<String> {
+        let result = fetchAll()
+        var ids = Set<String>()
+        ids.reserveCapacity(result.count)
+        result.enumerateObjects { a, _, _ in ids.insert(a.localIdentifier) }
+        return ids
+    }
+
+    /// When the photo last changed, as stored in the caches.
+    static func modified(_ asset: PHAsset) -> Double? {
+        asset.modificationDate?.timeIntervalSince1970
     }
 
     static func assets(withIds ids: [String]) -> [PHAsset] {
@@ -30,7 +49,7 @@ enum PhotoLibrary {
 
     /// File sizes from the asset's resources. `fileSize` is read through key-value coding because PhotoKit has
     /// no public size API; when it is missing we estimate from pixels so the UI still shows something honest ("about").
-    static func sizes(of asset: PHAsset) -> (total: Int64, pairedVideo: Int64) {
+    static func sizes(of asset: PHAsset) -> (total: Int64, pairedVideo: Int64, estimated: Bool) {
         var total: Int64 = 0, paired: Int64 = 0
         for r in PHAssetResource.assetResources(for: asset) {
             let size = (r.value(forKey: "fileSize") as? NSNumber)?.int64Value ?? 0
@@ -43,27 +62,41 @@ enum PhotoLibrary {
                 break // adjustment data and thumbnails are tiny; skipping keeps edited photos from double counting
             }
         }
-        if total == 0 {
-            total = asset.mediaType == .video
-                ? Int64(asset.duration * 1_500_000) // ~12 Mbps
-                : Int64(Double(asset.pixelWidth * asset.pixelHeight) * 0.35) // typical HEIC bytes per pixel
+        guard total == 0 else { return (total, paired, false) }
+        let estimate = asset.mediaType == .video
+            ? Int64(asset.duration * 1_500_000) // ~12 Mbps
+            : Int64(Double(asset.pixelWidth * asset.pixelHeight) * 0.35) // typical HEIC bytes per pixel
+        return (estimate, paired, true)
+    }
+
+    /// Sizes from the cache when the photo hasn't changed since they were read, otherwise from Photos.
+    static func sizes(of asset: PHAsset, cached: CachedSize?) -> (total: Int64, pairedVideo: Int64, fresh: CachedSize?) {
+        if let cached, let modified = modified(asset), cached.modified == modified {
+            return (cached.total, cached.pairedVideo, nil)
         }
-        return (total, paired)
+        let s = sizes(of: asset)
+        // Estimates aren't saved, so the real size is read once Photos has it.
+        let fresh = s.estimated ? nil : modified(asset).map { CachedSize(modified: $0, total: s.total, pairedVideo: s.pairedVideo) }
+        return (s.total, s.pairedVideo, fresh)
     }
 
     static func mediaItem(for asset: PHAsset, keepForever: Set<String>) -> MediaItem {
         let s = sizes(of: asset)
-        return MediaItem(
+        return mediaItem(for: asset, keepForever: keepForever, total: s.total, pairedVideo: s.pairedVideo)
+    }
+
+    static func mediaItem(for asset: PHAsset, keepForever: Set<String>, total: Int64, pairedVideo: Int64) -> MediaItem {
+        MediaItem(
             id: asset.localIdentifier,
             kind: asset.mediaType == .video ? .video : .photo,
-            bytes: s.total,
+            bytes: total,
             createdAt: Int64((asset.creationDate ?? .distantPast).timeIntervalSince1970),
             width: asset.pixelWidth, height: asset.pixelHeight,
             durationSec: asset.duration,
             isFavorite: asset.isFavorite,
             isScreenshot: asset.mediaSubtypes.contains(.photoScreenshot),
             isLivePhoto: asset.mediaSubtypes.contains(.photoLive),
-            livePhotoVideoBytes: s.pairedVideo,
+            livePhotoVideoBytes: pairedVideo,
             isHidden: asset.isHidden,
             keepForever: keepForever.contains(asset.localIdentifier),
             latitude: asset.location?.coordinate.latitude,

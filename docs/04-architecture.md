@@ -11,7 +11,11 @@ No servers. No accounts. Everything on-device. Privacy label target "Data Not Co
 - AVFoundation: AVAssetExportSession HEVC presets for compression; save new asset then delete original after
   user confirms.
 - StoreKit 2 (no third-party SDK), WidgetKit, App Intents.
-- Persistence: SwiftData cache of scan results keyed by localIdentifier + modificationDate.
+- Persistence: two property-list caches in Caches (analysis, file sizes), keyed by localIdentifier and checked
+  against modificationDate, so edited photos are measured again and a rescan only reads what changed.
+- Scanning: an optional date range filters the PHAsset fetch. Sizes are read in parallel batches; the quick piles
+  (large videos, Live Photos, screenshots) show while reading; Vision runs on 2 to 4 photos at once on a
+  separate queue, newest first. A rescan keeps the last results on screen until the new ones are complete.
 - Packages: RoomyCore (pure Swift: clustering, scoring, rules, formatting; unit-tested), RoomyUI (design system),
   app target.
 

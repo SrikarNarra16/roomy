@@ -30,6 +30,15 @@ struct WrappedView: View {
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
             PageDots(count: cards.count, current: page)
+            if !model.scanRange.coversYear(year) {
+                // The recap only counts what was scanned, so say so when that isn't the whole year.
+                Text("Counts photos from \(model.scanRange.phrase()) only. Pick All time on the home screen for your whole year.")
+                    .font(.footnote).foregroundStyle(Color.roomyMuted)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .readableWidth(Layout.sheetWidth)
+                    .padding(.horizontal, Spacing.m)
+            }
             if let shareImage {
                 ShareLink(item: shareImage, preview: SharePreview("My \(String(year)) in photos", image: shareImage)) {
                     Label("Share this card", systemImage: "square.and.arrow.up")
@@ -46,7 +55,7 @@ struct WrappedView: View {
         .background(Color.roomyCanvas.ignoresSafeArea())
         .navigationTitle("\(String(year)) wrapped")
         .navigationBarTitleDisplayMode(.inline)
-        .task(id: "\(model.result.orderedIds.count)-\(model.totalFreed)") {
+        .task(id: "\(model.result.orderedIds.count)-\(model.totalFreed)-\(model.scanRange.title())") {
             cards = makeCards(recap)
             if page >= cards.count { page = 0 }
             render(cards)

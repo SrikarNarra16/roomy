@@ -95,6 +95,8 @@ struct GroupReviewView: View {
         .onAppear(perform: loadPage)
         .onChange(of: page) { _, _ in loadPage() }
         .onChange(of: model.result.groups.count) { old, _ in if old == 0 { loadPage() } }
+        // Someone who just got Roomy Pro gets every set picked straight away.
+        .onChange(of: model.isPro) { old, pro in if pro && !old { loadPage() } }
     }
 
     private func loadPage() {
@@ -108,8 +110,9 @@ struct GroupReviewView: View {
         busy = true
         defer { busy = false }
         let ids = Array(selected)
-        guard let freed = await model.delete(ids) else { return }
+        // Count the sets Roomy picked before deleting, while they're still on the page.
         let used = pageGroups.filter { autoGroups.contains($0.id) }.count
+        guard let freed = await model.delete(ids) else { return }
         _ = model.consume(.smartGroup, count: min(used, model.remaining(.smartGroup)))
         if page >= pages.count { page = max(0, pages.count - 1) }
         loadPage()

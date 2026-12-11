@@ -56,6 +56,8 @@ struct PileReviewView: View {
         .onAppear(perform: loadPage)
         .onChange(of: page) { _, _ in loadPage() }
         .onChange(of: model.pile(kind)?.itemIds.count ?? 0) { old, _ in if old == 0 { loadPage() } }
+        // Someone who just got Roomy Pro gets the smart picks straight away, unless they've started picking.
+        .onChange(of: model.isPro) { old, pro in if pro && !old && isSmart && !autoPicked && selected.isEmpty { loadPage() } }
     }
 
     private var grid: some View {
