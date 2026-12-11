@@ -20,6 +20,11 @@ struct Analysis: Codable, Sendable {
     var screenshotKind: String?
     /// Vision feature print as little-endian Float32, only for photos taken close in time to another.
     var feature: Data?
+    /// 64-bit difference hash, stored as signed bits for the property list. A fallback for look-alikes
+    /// where Vision's feature print isn't available (the simulator, some older devices).
+    var dhashBits: Int64?
+
+    var dhash: UInt64? { dhashBits.map { UInt64(bitPattern: $0) } }
 
     var signals: QualitySignals {
         QualitySignals(sharpness: sharpness, aesthetics: aesthetics, eyesOpen: faceQuality,

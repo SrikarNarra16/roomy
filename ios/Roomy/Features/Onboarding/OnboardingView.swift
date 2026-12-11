@@ -5,20 +5,20 @@ struct OnboardingView: View {
     @Environment(AppModel.self) private var model
     @State private var page = 0
 
-    private let pages: [(icon: String, tint: Color, title: String, body: String)] = [
-        ("sparkles", .roomyMint, "Make room for new memories",
+    private let pages: [(icon: String, title: String, body: String)] = [
+        ("sparkles", "Make room for new memories",
          "Roomy finds look-alikes, blurry shots, old screenshots and big videos, and keeps the best of each."),
-        ("lock.shield", .roomySky, "Your photos never leave your iPhone",
+        ("lock", "Your photos never leave your iPhone",
          "Every scan happens on your phone. No accounts, no uploads, no tracking."),
-        ("hand.raised", .roomySun, "You stay in charge",
+        ("hand.raised", "You stay in charge",
          "Nothing is deleted until you confirm it. Deleted items wait in Recently Deleted for 30 days."),
     ]
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                RoomyMark().frame(width: 32)
-                Text("Roomy").font(.roomyHeadline)
+            HStack(spacing: Spacing.s) {
+                RoomyMark().frame(width: 28, height: 28)
+                Text("Roomy").font(.roomyTitle2).foregroundStyle(Color.roomyInk)
                 Spacer()
             }
             .padding(.horizontal, Spacing.l)
@@ -26,7 +26,7 @@ struct OnboardingView: View {
 
             TabView(selection: $page) {
                 ForEach(pages.indices, id: \.self) { i in
-                    OnboardingPage(icon: pages[i].icon, tint: pages[i].tint, title: pages[i].title, text: pages[i].body)
+                    OnboardingPage(icon: pages[i].icon, title: pages[i].title, text: pages[i].body)
                         .tag(i)
                 }
             }
@@ -57,7 +57,6 @@ struct OnboardingView: View {
 
 private struct OnboardingPage: View {
     let icon: String
-    let tint: Color
     let title: String
     let text: String
     @State private var appeared = false
@@ -66,18 +65,24 @@ private struct OnboardingPage: View {
         VStack(spacing: Spacing.l) {
             Spacer()
             ZStack {
-                Circle().fill(tint.opacity(0.14)).frame(width: 220, height: 220)
-                Circle().fill(tint.opacity(0.22)).frame(width: 150, height: 150)
+                Circle().fill(Color.roomyAccentSoft).frame(width: 200, height: 200)
+                Circle().stroke(Color.roomyMint.opacity(0.25), lineWidth: 1).frame(width: 240, height: 240)
                 Image(systemName: icon)
-                    .font(.system(size: 64, weight: .semibold, design: .rounded))
-                    .foregroundStyle(tint)
+                    .font(.system(size: 64, weight: .semibold))
+                    .foregroundStyle(Color.roomyMint)
                     .symbolEffect(.bounce, value: appeared)
             }
-            .scaleEffect(appeared ? 1 : 0.85)
+            .scaleEffect(appeared ? 1 : 0.9)
             .opacity(appeared ? 1 : 0)
-            Text(title).font(.roomyTitle).multilineTextAlignment(.center)
-            Text(text).font(.body).foregroundStyle(Color.roomyMuted).multilineTextAlignment(.center)
-                .padding(.horizontal, Spacing.m)
+            .accessibilityHidden(true)
+            VStack(spacing: Spacing.s) {
+                Text(title).font(.roomyTitle).foregroundStyle(Color.roomyInk)
+                    .multilineTextAlignment(.center)
+                    .accessibilityAddTraits(.isHeader)
+                Text(text).font(.body).foregroundStyle(Color.roomyMuted).multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.horizontal, Spacing.s)
             Spacer()
         }
         .padding(.horizontal, Spacing.l)
@@ -92,7 +97,7 @@ struct PageDots: View {
         HStack(spacing: 6) {
             ForEach(0..<count, id: \.self) { i in
                 Capsule()
-                    .fill(i == current ? Color.roomyInk : Color.roomyLine)
+                    .fill(i == current ? Color.roomyMint : Color.roomySurface2)
                     .frame(width: i == current ? 22 : 8, height: 8)
             }
         }

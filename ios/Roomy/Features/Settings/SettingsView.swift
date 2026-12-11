@@ -18,11 +18,11 @@ struct SettingsView: View {
             Form {
                 Section {
                     if model.isPro {
-                        Label("Roomy Pro is active", systemImage: "checkmark.seal.fill").foregroundStyle(Color.roomyMint)
+                        SettingsRow(icon: "checkmark.seal", title: "Roomy Pro is active")
                         Button("Manage subscription") { showManage = true }
                     } else {
                         Button { showPaywall = true } label: {
-                            Label("Get Roomy Pro", systemImage: "sparkles")
+                            SettingsRow(icon: "sparkles", title: "Get Roomy Pro", chevron: true)
                         }
                         LabeledContent("Free smart picks left today", value: "\(model.remaining(.smartGroup))")
                         LabeledContent("Free compressions left today", value: "\(model.remaining(.compression))")
@@ -79,7 +79,7 @@ struct SettingsView: View {
                         }
                     } label: {
                         HStack {
-                            Label("Add sample photos", systemImage: "photo.badge.plus")
+                            SettingsRow(icon: "photo.badge.plus", title: "Add sample photos")
                             if addingSamples { Spacer(); ProgressView() }
                         }
                     }
@@ -93,21 +93,24 @@ struct SettingsView: View {
                 #endif
 
                 Section {
-                    Label("Everything happens on your iPhone. Roomy has no accounts and no servers, and collects no data.",
-                          systemImage: "lock.shield")
-                        .font(.subheadline)
+                    SettingsRow(icon: "lock", title: "Everything happens on your iPhone. Roomy has no accounts and no servers, and collects no data.")
                     Button("Privacy policy") { openURL(AppLinks.privacy) }
                     Button("Terms of use") { openURL(AppLinks.terms) }
                     Button("Help and feedback") { openURL(AppLinks.support) }
                 } header: { Text("Privacy") }
 
                 Section {
-                    HStack {
-                        RoomyMark().frame(width: 22)
+                    HStack(spacing: Spacing.s) {
+                        RoomyMark().frame(width: 22, height: 22)
                         Text("Roomy \(Bundle.main.appVersion)").foregroundStyle(Color.roomyMuted)
                     }
+                    .frame(maxWidth: .infinity)
+                    .listRowBackground(Color.clear)
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(Color.roomyCanvas.ignoresSafeArea())
+            .listRowSeparatorTint(Color.roomyLine)
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() } } }
@@ -116,6 +119,24 @@ struct SettingsView: View {
             .confirmationDialog("Roomy will start suggesting these \(model.keepForever.count) items again.",
                                 isPresented: $confirmClearKeep, titleVisibility: .visible) {
                 Button("Suggest them again", role: .destructive) { model.clearKeepForever() }
+            }
+        }
+    }
+}
+
+/// A settings row with the same accent icon tile used across the app.
+private struct SettingsRow: View {
+    let icon: String
+    let title: String
+    var chevron = false
+    var body: some View {
+        HStack(spacing: Spacing.m) {
+            IconTile(systemImage: icon, size: 30)
+            Text(title).font(.body).foregroundStyle(Color.roomyInk)
+                .fixedSize(horizontal: false, vertical: true)
+            if chevron {
+                Spacer()
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Color.roomyTertiary)
             }
         }
     }

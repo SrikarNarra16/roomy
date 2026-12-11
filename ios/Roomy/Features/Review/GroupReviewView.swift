@@ -120,18 +120,21 @@ private struct GroupCard: View {
     var body: some View {
         Card {
             VStack(alignment: .leading, spacing: Spacing.s) {
-                HStack {
-                    Text(label).font(.roomyHeadline)
+                HStack(alignment: .firstTextBaseline) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(label).font(.roomyHeadline).foregroundStyle(Color.roomyInk)
+                        if let first = model.result.items[group.ids[0]] {
+                            Text(Date(timeIntervalSince1970: TimeInterval(first.createdAt)).formatted(date: .abbreviated, time: .shortened))
+                                .font(.footnote).foregroundStyle(Color.roomyMuted)
+                        }
+                    }
                     Spacer()
                     Text(Format.bytes(model.bytes(of: selected.intersection(group.ids))))
-                        .font(.subheadline.weight(.semibold)).foregroundStyle(Color.roomyCoral)
-                }
-                if let first = model.result.items[group.ids[0]] {
-                    Text(Date(timeIntervalSince1970: TimeInterval(first.createdAt)).formatted(date: .abbreviated, time: .shortened))
-                        .font(.caption).foregroundStyle(Color.roomyMuted)
+                        .font(.roomyNumber).foregroundStyle(Color.roomyInk)
+                        .contentTransition(.numericText())
                 }
                 ScrollView(.horizontal) {
-                    HStack(spacing: 8) {
+                    HStack(spacing: Spacing.xs) {
                         ForEach(group.ids, id: \.self) { id in
                             SelectableThumb(id: id, selected: selected.contains(id), isBest: id == group.keepId,
                                             onTap: { toggle(id) }, onPreview: { onPreview(id) })

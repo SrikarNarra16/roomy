@@ -68,46 +68,65 @@ struct MediaPreview: View {
     }
 }
 
-/// A square thumbnail with a selection state, a video badge and a "best" badge.
+/// A square thumbnail. Selected items get a small tick, like Photos. When a pile arrives pre-picked,
+/// the items you untick dim so it's clear they're staying.
 struct SelectableThumb: View {
     @Environment(AppModel.self) private var model
     let id: String
     let selected: Bool
     var isBest = false
+    var dimUnselected = false
     let onTap: () -> Void
     let onPreview: () -> Void
     @AppStorage("haptics") private var hapticsOn = true
 
     var body: some View {
         let item = model.result.items[id]
-        ZStack(alignment: .topTrailing) {
-            AssetImage(id: id)
-                .aspectRatio(1, contentMode: .fill)
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .stroke(selected ? Color.roomyCoral : (isBest ? Color.roomyMint : .clear), lineWidth: 3))
-                .opacity(selected ? 0.72 : 1)
-            Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                .font(.title3)
-                .symbolRenderingMode(.palette)
-                .foregroundStyle(.white, selected ? Color.roomyCoral : Color.black.opacity(0.25))
-                .padding(6)
-        }
-        .overlay(alignment: .bottomLeading) {
-            HStack(spacing: 4) {
-                if isBest { Badge(text: "Best", color: .roomyMint) }
-                if item?.kind == .video { Badge(text: duration(item?.durationSec ?? 0), color: .black.opacity(0.6), icon: "play.fill") }
+        Color.clear
+            .aspectRatio(1, contentMode: .fit)
+            .overlay { AssetImage(id: id) }
+            .clipShape(RoundedRectangle(cornerRadius: Spacing.thumbCorner, style: .continuous))
+            .overlay {
+                if dimUnselected && !selected {
+                    RoundedRectangle(cornerRadius: Spacing.thumbCorner, style: .continuous)
+                        .fill(Color.roomyCanvas.opacity(0.55))
+                }
             }
-            .padding(6)
+            .overlay(alignment: .topTrailing) { tick.padding(6) }
+            .overlay(alignment: .bottomLeading) {
+                HStack(spacing: Spacing.xs) {
+                    if isBest { Badge(text: "Best", accent: true) }
+                    if item?.kind == .video { Badge(text: duration(item?.durationSec ?? 0), icon: "play.fill") }
+                }
+                .padding(6)
+            }
+            .animation(.easeOut(duration: 0.15), value: selected)
+            .contentShape(Rectangle())
+            .onTapGesture(perform: onTap)
+            .onLongPressGesture(perform: onPreview)
+            .sensoryFeedback(.selection, trigger: selected) { _, _ in hapticsOn }
+            .accessibilityElement()
+            .accessibilityLabel(accessibilityText(item))
+            .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+            .accessibilityAction(named: "Preview", onPreview)
+    }
+
+    @ViewBuilder private var tick: some View {
+        if selected {
+            Image(systemName: "checkmark")
+                .font(.system(size: 11, weight: .bold))
+                .foregroundStyle(.white)
+                .frame(width: 22, height: 22)
+                .background(Color.roomyAccentFill, in: Circle())
+                .overlay(Circle().stroke(.white, lineWidth: 1.5))
+                .transition(.scale.combined(with: .opacity))
+        } else {
+            Circle()
+                .stroke(.white.opacity(0.9), lineWidth: 1.5)
+                .background(Circle().fill(.black.opacity(0.12)))
+                .frame(width: 22, height: 22)
+                .shadow(color: .black.opacity(0.25), radius: 2)
         }
-        .contentShape(Rectangle())
-        .onTapGesture(perform: onTap)
-        .onLongPressGesture(perform: onPreview)
-        .sensoryFeedback(.selection, trigger: selected) { _, _ in hapticsOn }
-        .accessibilityElement()
-        .accessibilityLabel(accessibilityText(item))
-        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
-        .accessibilityAction(named: "Preview", onPreview)
     }
 
     private func duration(_ s: Double) -> String {
@@ -123,79 +142,124 @@ struct SelectableThumb: View {
     }
 }
 
+/// A small label on a photo: dark glass by default, the accent for "Best" and plan labels.
 struct Badge: View {
     let text: String
-    let color: Color
     var icon: String?
+    var accent = false
     var body: some View {
         HStack(spacing: 3) {
             if let icon { Image(systemName: icon).font(.system(size: 8, weight: .bold)) }
-            Text(text).font(.caption2.weight(.bold))
+            Text(text).font(.caption2.weight(.bold)).monospacedDigit()
         }
-        .foregroundStyle(color == .roomyMint ? Color.roomyOnMint : .white)
+        .foregroundStyle(accent ? Color.roomyOnAccent : .white)
         .padding(.horizontal, 6).padding(.vertical, 3)
-        .background(color, in: Capsule())
+        .background(accent ? Color.roomyAccentFill : Color.black.opacity(0.55), in: Capsule())
     }
 }
 
-/// The bar at the bottom of every review: how much is marked and one clear delete button.
+/// The bar at the bottom of every review: what's marked, how much room it makes, and one delete button.
 struct ConfirmBar: View {
     let count: Int
     let bytes: Int64
     var title = "Delete"
     var busy = false
+    var secondaryTitle: String?
+    var secondaryAction: (() -> Void)?
     let action: () -> Void
 
     var body: some View {
-        VStack(spacing: 6) {
-            PrimaryButton(title: count == 0 ? "Nothing marked" : "\(title) \(count) · \(Format.bytes(bytes))",
-                          systemImage: "trash", tint: count == 0 ? .roomySurface2 : .roomyCoral,
-                          foreground: count == 0 ? .roomyMuted : .white, action: action)
+        HStack(spacing: Spacing.s) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(count == 0 ? "Nothing selected" : "\(count) selected")
+                    .font(.roomyHeadline).foregroundStyle(Color.roomyInk)
+                    .contentTransition(.numericText(value: Double(count)))
+                Text(count == 0 ? "Tap photos to select them" : "\(Format.bytes(bytes)) · kept in Recently Deleted for 30 days")
+                    .font(.caption).foregroundStyle(Color.roomyMuted)
+                    .lineLimit(2)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .animation(.snappy, value: count)
+
+            if let secondaryTitle, let secondaryAction {
+                PillButton(title: secondaryTitle, kind: .neutral, action: secondaryAction)
+                    .disabled(count == 0 || busy)
+            }
+            PillButton(title: title, kind: count == 0 ? .neutral : .destructive, action: action)
                 .disabled(count == 0 || busy)
-            Text("iPhone asks you to confirm. Deleted items stay in Recently Deleted for 30 days.")
-                .font(.caption2).foregroundStyle(Color.roomyMuted).multilineTextAlignment(.center)
+                .overlay { if busy { ProgressView().tint(.white) } }
         }
         .padding(.horizontal, Spacing.m)
-        .padding(.top, Spacing.s)
-        .padding(.bottom, Spacing.s)
+        .padding(.vertical, Spacing.s + Spacing.xs)
         .background(.bar)
+        .overlay(alignment: .top) { Rectangle().fill(Color.roomyLine).frame(height: 0.5) }
     }
 }
 
-/// The moment after a delete: how much room was made, and what that means for the cloud bill.
+/// The moment after a delete: a ring fills, a tick lands, and the number of gigabytes takes the stage.
 struct DoneView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let freed: Int64
     let count: Int
+    @State private var progress: CGFloat = 0
+    @State private var landed = false
     @State private var burst = false
+    @ScaledMetric(relativeTo: .largeTitle) private var numberSize: CGFloat = 56
     @AppStorage("haptics") private var hapticsOn = true
 
     var body: some View {
         VStack(spacing: Spacing.l) {
             Spacer()
             ZStack {
-                ForEach(0..<12, id: \.self) { i in
-                    Circle()
-                        .fill([Color.roomyMint, .roomySun, .roomySky, .roomyCoral, .roomyGrape][i % 5])
-                        .frame(width: 10, height: 10)
-                        .offset(x: burst ? cos(Double(i) / 12 * 2 * .pi) * 110 : 0,
-                                y: burst ? sin(Double(i) / 12 * 2 * .pi) * 110 : 0)
-                        .opacity(burst ? 0 : 1)
-                }
-                RoomyMark().frame(width: 96).scaleEffect(burst ? 1 : 0.6)
+                confetti
+                Circle().stroke(Color.roomyAccentSoft, lineWidth: 10)
+                Circle()
+                    .trim(from: 0, to: progress)
+                    .stroke(Color.roomyMint, style: StrokeStyle(lineWidth: 10, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                Image(systemName: "checkmark")
+                    .font(.system(size: 44, weight: .bold, design: .rounded))
+                    .foregroundStyle(Color.roomyMint)
+                    .scaleEffect(landed ? 1 : 0.3)
+                    .opacity(landed ? 1 : 0)
             }
-            .frame(height: 240)
-            Text("You made").font(.roomyHeadline).foregroundStyle(Color.roomyMuted)
-            SizeText(bytes: freed, font: .roomyHero)
-            Text("of room by clearing \(count) \(count == 1 ? "item" : "items")")
-                .foregroundStyle(Color.roomyMuted)
+            .frame(width: 128, height: 128)
+            .padding(.bottom, Spacing.s)
+            .accessibilityHidden(true)
+
+            VStack(spacing: Spacing.s) {
+                Text("You made").font(.roomyHeadline).foregroundStyle(Color.roomyMuted)
+                SizeText(bytes: freed, font: .system(size: numberSize, weight: .bold, design: .rounded))
+                    .foregroundStyle(Color.roomyInk)
+                    .lineLimit(1).minimumScaleFactor(0.5)
+                Text("of room by clearing \(count) \(count == 1 ? "item" : "items")")
+                    .font(.body).foregroundStyle(Color.roomyMuted)
+                    .multilineTextAlignment(.center)
+            }
+            .accessibilityElement(children: .combine)
+
+            if model.totalFreed > freed {
+                HStack(spacing: Spacing.xs) {
+                    Text("Total with Roomy").foregroundStyle(Color.roomyMuted)
+                    Text(Format.bytes(model.totalFreed)).foregroundStyle(Color.roomyInk).fontWeight(.semibold)
+                }
+                .font(.subheadline).monospacedDigit()
+                .padding(.horizontal, Spacing.m).frame(minHeight: 36)
+                .background(Color.roomySurface, in: Capsule())
+            }
+
             if let saving = CloudPlans.saving(usedBytes: model.result.libraryBytes + model.totalFreed, freedBytes: model.totalFreed,
                                               plans: model.cloudPlans) {
                 Card {
-                    Label("Your photos now fit in \(saving.after.name). You were on track for \(saving.before.name).",
-                          systemImage: "icloud")
-                        .font(.subheadline)
+                    HStack(alignment: .top, spacing: Spacing.m) {
+                        IconTile(systemImage: "icloud")
+                        Text("Your photos now fit in \(saving.after.name). You were on track for \(saving.before.name).")
+                            .font(.subheadline).foregroundStyle(Color.roomyInk)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 0)
+                    }
                 }
             }
             Spacer()
@@ -203,8 +267,36 @@ struct DoneView: View {
         }
         .padding(Spacing.l)
         .background(Color.roomyCanvas.ignoresSafeArea())
-        .sensoryFeedback(.success, trigger: burst) { _, _ in hapticsOn }
-        .onAppear { withAnimation(.easeOut(duration: 0.9)) { burst = true } }
+        .sensoryFeedback(.success, trigger: landed) { _, new in hapticsOn && new }
+        .onAppear(perform: play)
+    }
+
+    /// Small pieces in accent shades that fly out once the ring closes.
+    private var confetti: some View {
+        let shades: [Color] = [.roomyMint, .roomyAccentFill, .roomyMint.opacity(0.5), .roomyInk.opacity(0.25)]
+        return ZStack {
+            ForEach(0..<18, id: \.self) { i in
+                let angle = Double(i) / 18 * 2 * .pi
+                let distance: Double = i.isMultiple(of: 2) ? 120 : 96
+                RoundedRectangle(cornerRadius: 1.5)
+                    .fill(shades[i % shades.count])
+                    .frame(width: i.isMultiple(of: 3) ? 6 : 8, height: i.isMultiple(of: 3) ? 6 : 3)
+                    .rotationEffect(.degrees(burst ? Double(i) * 40 : 0))
+                    .offset(x: burst ? cos(angle) * distance : 0, y: burst ? sin(angle) * distance : 0)
+                    .scaleEffect(landed ? 1 : 0.01)
+                    .opacity(burst ? 0 : 1)
+            }
+        }
+    }
+
+    private func play() {
+        guard !reduceMotion else {
+            progress = 1; landed = true
+            return
+        }
+        withAnimation(.easeInOut(duration: 0.7)) { progress = 1 }
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.55).delay(0.6)) { landed = true }
+        withAnimation(.easeOut(duration: 0.9).delay(0.65)) { burst = true }
     }
 }
 

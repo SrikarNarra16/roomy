@@ -23,32 +23,29 @@ struct PaywallView: View {
             VStack(spacing: Spacing.l) {
                 HStack {
                     Spacer()
-                    Button { dismiss() } label: {
-                        Image(systemName: "xmark").font(.headline).foregroundStyle(Color.roomyMuted)
-                            .frame(width: 36, height: 36).background(Color.roomySurface2, in: Circle())
-                    }
-                    .accessibilityLabel("Close")
+                    CircleIconButton(systemImage: "xmark", label: "Close") { dismiss() }
                 }
-                RoomyMark().frame(width: 72)
+                RoomyMark().frame(width: 64, height: 64)
                 VStack(spacing: Spacing.s) {
-                    Text("Roomy Pro").font(.roomyTitle)
+                    Text("Roomy Pro").font(.roomyTitle).foregroundStyle(Color.roomyInk)
                     Text("Let Roomy do the picking, every day, with no limits.")
                         .foregroundStyle(Color.roomyMuted).multilineTextAlignment(.center)
                 }
-                VStack(alignment: .leading, spacing: 12) {
-                    Feature(icon: "sparkles", text: "Unlimited smart picks for look-alikes, bursts, blurry shots and expired screenshots")
-                    Feature(icon: "film", text: "Unlimited video compression and Live Photo to still")
-                    Feature(icon: "person.2", text: "Share with up to 5 family members on the yearly and lifetime plans")
-                    Feature(icon: "paintpalette", text: "Themes and app icons")
-                    Feature(icon: "heart", text: "Deleting by hand stays free forever")
+                Card {
+                    VStack(alignment: .leading, spacing: Spacing.m) {
+                        Feature(icon: "sparkles", text: "Unlimited smart picks for look-alikes, bursts, blurry shots and expired screenshots")
+                        Feature(icon: "video", text: "Unlimited video compression and Live Photo to still")
+                        Feature(icon: "person.2", text: "Share with up to 5 family members on the yearly and lifetime plans")
+                        Feature(icon: "heart", text: "Deleting by hand stays free forever")
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
 
                 if store.products.isEmpty {
                     ProgressView().padding()
                     Text("Loading prices from the App Store…").font(.footnote).foregroundStyle(Color.roomyMuted)
                 } else {
-                    VStack(spacing: 10) {
+                    VStack(spacing: Spacing.s) {
                         ForEach(store.products, id: \.id) { product in
                             PlanRow(product: product, selected: product.id == selectedId,
                                     badge: product.id == Store.yearly ? savingBadge : nil,
@@ -131,9 +128,10 @@ private struct Feature: View {
     let icon: String
     let text: String
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            Image(systemName: icon).foregroundStyle(Color.roomyMint).frame(width: 24)
-            Text(text).font(.subheadline)
+        HStack(alignment: .center, spacing: Spacing.m) {
+            IconTile(systemImage: icon, size: 32)
+            Text(text).font(.subheadline).foregroundStyle(Color.roomyInk)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 }
@@ -145,23 +143,24 @@ private struct PlanRow: View {
     var trial: String?
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: Spacing.m) {
             Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                .font(.title2).foregroundStyle(selected ? Color.roomyMint : Color.roomyLine)
+                .font(.title2)
+                .foregroundStyle(selected ? Color.roomyMint : Color.roomyTertiary)
             VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
-                    Text(name).font(.roomyHeadline)
-                    if let badge { Badge(text: badge, color: .roomyMint) }
+                HStack(spacing: Spacing.s) {
+                    Text(name).font(.roomyHeadline).foregroundStyle(Color.roomyInk)
+                    if let badge { Badge(text: badge, accent: true) }
                 }
-                if let detail { Text(detail).font(.caption).foregroundStyle(Color.roomyMuted) }
+                if let detail { Text(detail).font(.footnote).foregroundStyle(Color.roomyMuted) }
             }
             Spacer()
-            Text(product.displayPrice).font(.roomyNumber)
+            Text(product.displayPrice).font(.roomyNumber).foregroundStyle(Color.roomyInk)
         }
         .padding(Spacing.m)
-        .background(Color.roomySurface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
-            .stroke(selected ? Color.roomyMint : Color.roomyLine, lineWidth: selected ? 2 : 0.5))
+        .background(Color.roomySurface, in: RoundedRectangle(cornerRadius: Spacing.corner, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: Spacing.corner, style: .continuous)
+            .stroke(selected ? Color.roomyMint : .clear, lineWidth: 2))
         .contentShape(Rectangle())
         .animation(.roomySpring, value: selected)
         .accessibilityElement(children: .combine)

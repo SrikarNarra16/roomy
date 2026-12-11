@@ -28,9 +28,9 @@ struct WrappedView: View {
             if let shareImage {
                 ShareLink(item: shareImage, preview: SharePreview("My \(String(year)) in photos", image: shareImage)) {
                     Label("Share this card", systemImage: "square.and.arrow.up")
-                        .font(.roomyHeadline).frame(maxWidth: .infinity, minHeight: 54)
-                        .foregroundStyle(Color.roomyOnMint)
-                        .background(Color.roomyMint, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        .font(.roomyHeadline).frame(maxWidth: .infinity, minHeight: Spacing.buttonHeight)
+                        .foregroundStyle(Color.roomyOnAccent)
+                        .background(Color.roomyAccentFill, in: Capsule())
                 }
                 .padding(.horizontal, Spacing.m)
             }
@@ -54,27 +54,34 @@ struct WrappedView: View {
         let months = DateFormatter().monthSymbols ?? []
         var cards = [
             WrappedCardModel(kicker: "Your \(String(year)) in photos", big: "\(r.photos + r.videos)",
-                             line: "photos and videos saved this year", colors: [.roomyMint, .roomySky]),
+                             line: "photos and videos saved this year", colors: Wrapped.forest),
         ]
         if let day = r.busiestDay, let date = ISO8601DateFormatter.dayOnly.date(from: day) {
             cards.append(WrappedCardModel(kicker: "Your busiest day", big: date.formatted(.dateTime.day().month(.wide)),
-                                          line: "\(r.busiestDayCount) shots in a single day", colors: [.roomySun, .roomyCoral]))
+                                          line: "\(r.busiestDayCount) shots in a single day", colors: Wrapped.emerald))
         }
         if let top = r.topMonths.first, months.indices.contains(top - 1) {
             cards.append(WrappedCardModel(kicker: "Your biggest month", big: months[top - 1],
-                                          line: "when your camera worked hardest", colors: [.roomyGrape, .roomySky]))
+                                          line: "when your camera worked hardest", colors: Wrapped.night))
         }
         if r.placesVisited > 0 {
             cards.append(WrappedCardModel(kicker: "Places", big: "\(r.placesVisited)",
-                                          line: "different places in your photos", colors: [.roomySky, .roomyMint]))
+                                          line: "different places in your photos", colors: Wrapped.forest))
         }
         cards.append(WrappedCardModel(kicker: "Selfies and screenshots", big: "\(r.selfiesOrFrontCamera) · \(r.screenshots)",
-                                      line: "selfies · screenshots", colors: [.roomyCoral, .roomyGrape]))
+                                      line: "selfies · screenshots", colors: Wrapped.emerald))
         cards.append(WrappedCardModel(kicker: "Room made with Roomy", big: Format.bytes(r.bytesFreed),
                                       line: r.bytesFreed > 0 ? "freed up for new memories" : "your first clean-up is waiting",
-                                      colors: [.roomyMint, .roomyGrape]))
+                                      colors: Wrapped.night))
         return cards
     }
+}
+
+/// Wrapped uses three deep shades of the accent, so white text always passes contrast and every card feels like Roomy.
+enum Wrapped {
+    static let forest: [Color] = [Color(hex: 0x064E3F), Color(hex: 0x0A7F64)]
+    static let emerald: [Color] = [Color(hex: 0x0A7F64), Color(hex: 0x0B6B56)]
+    static let night: [Color] = [Color(hex: 0x101418), Color(hex: 0x1D3A33)]
 }
 
 struct WrappedCardModel: Hashable {
@@ -90,14 +97,15 @@ private struct WrappedCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.m) {
-            Text(card.kicker.uppercased()).font(.caption.weight(.heavy)).tracking(1.2).opacity(0.85)
+            Text(card.kicker.uppercased()).font(.caption.weight(.bold)).tracking(1.2).opacity(0.8)
             Spacer()
-            Text(card.big).font(.system(size: 64, weight: .heavy, design: .rounded))
+            Text(card.big).font(.system(size: 64, weight: .bold, design: .rounded))
+                .monospacedDigit()
                 .minimumScaleFactor(0.4).lineLimit(2)
-            Text(card.line).font(.title3.weight(.semibold)).opacity(0.9)
+            Text(card.line).font(.roomyTitle3).opacity(0.85)
             Spacer()
             HStack(spacing: 8) {
-                RoomyMark(color: .white).frame(width: 22)
+                RoomyMark(color: .white).frame(width: 22, height: 22)
                 Text("Roomy").font(.roomyHeadline)
             }
             .opacity(0.9)
@@ -106,7 +114,7 @@ private struct WrappedCard: View {
         .padding(Spacing.l)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .background(LinearGradient(colors: card.colors, startPoint: .topLeading, endPoint: .bottomTrailing),
-                    in: RoundedRectangle(cornerRadius: forSharing ? 0 : 32, style: .continuous))
+                    in: RoundedRectangle(cornerRadius: forSharing ? 0 : Spacing.l, style: .continuous))
     }
 }
 

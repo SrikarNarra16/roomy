@@ -1,20 +1,41 @@
 import SwiftUI
 
-/// Roomy's colour tokens (docs/02-brand.md). Each adapts to light and dark mode.
+// MARK: - Colour
+//
+// One accent, one neutral scale, one destructive colour. Nothing else.
+//
+// - Accent (`roomyMint`): the brand mint, for the logo, icons, ticks and the storage ring.
+// - Link (`roomyLink`): the same accent, deep enough for text and the app tint.
+// - Accent fill (`roomyAccentFill`): a deeper emerald behind white button text, so labels pass WCAG AA (4.96:1).
+// - Neutrals: canvas, surface, fill, line, and three text levels.
+// - Danger (`roomyDanger`): only on the final Delete button. White text on it is 4.54:1.
+//
+// Contrast, light mode: ink on white 18.5:1, secondary text 5.2:1 or more, link text 4.96:1 on white,
+// white on the button fill 4.96:1, white on danger 4.54:1, icon tiles 4.3:1. Dark mode text is 6.8:1 or more.
+
 extension Color {
+    // Accent
+    static let roomyMint = Color(light: 0x0E9B7B, dark: 0x2EE0B5)
+    static let roomyAccentFill = Color(light: 0x0A7F64, dark: 0x2EE0B5)
+    static let roomyOnAccent = Color(light: 0xFFFFFF, dark: 0x04241C)
+    static let roomyAccentSoft = Color(light: 0xE2F4EE, dark: 0x123129)
+    /// Accent for text: links, small labels and the app tint. Deeper than `roomyMint` so it reads at 4.9:1 on white.
+    static let roomyLink = Color(light: 0x0A7F64, dark: 0x2EE0B5)
+
+    // Neutrals
     static let roomyInk = Color(light: 0x101418, dark: 0xF2F5F7)
-    static let roomyCanvas = Color(light: 0xF6F8F7, dark: 0x0B0E10)
-    static let roomySurface = Color(light: 0xFFFFFF, dark: 0x161A1D)
-    static let roomySurface2 = Color(light: 0xEDF1EF, dark: 0x1F2427)
-    static let roomyLine = Color(light: 0xDDE3E0, dark: 0x2A3034)
-    static let roomyMint = Color(light: 0x18C29C, dark: 0x2EE0B5)
-    static let roomySky = Color(light: 0x3D8BFF, dark: 0x6AA8FF)
-    static let roomySun = Color(light: 0xFFC83D, dark: 0xFFD46B)
-    static let roomyCoral = Color(light: 0xFF6A5B, dark: 0xFF8A7D)
-    static let roomyGrape = Color(light: 0x7B5CFF, dark: 0x9D85FF)
-    static let roomyMuted = Color(light: 0x6B7680, dark: 0x95A0A9)
-    /// Text that sits on mint buttons: always dark ink, for AA contrast in both modes.
-    static let roomyOnMint = Color(hex: 0x101418)
+    static let roomyMuted = Color(light: 0x5E6872, dark: 0x98A2AB)
+    static let roomyTertiary = Color(light: 0x98A1A9, dark: 0x5F6973)
+    static let roomyCanvas = Color(light: 0xF2F4F5, dark: 0x0A0C0E)
+    static let roomySurface = Color(light: 0xFFFFFF, dark: 0x16191C)
+    static let roomySurface2 = Color(light: 0xE9ECEE, dark: 0x23272B)
+    static let roomyLine = Color(light: 0xE1E5E8, dark: 0x2C3035)
+
+    // Destructive
+    static let roomyDanger = Color(light: 0xD93A3F, dark: 0xD93A3F)
+
+    /// Kept for older call sites: text on an accent fill.
+    static let roomyOnMint = roomyOnAccent
 
     init(hex: UInt32, opacity: Double = 1) {
         self.init(.sRGB,
@@ -34,19 +55,46 @@ extension Color {
     }
 }
 
-/// Type scale. Display text and numbers use the rounded system design with tabular figures,
-/// so sizes don't jump while they count up. Everything scales with Dynamic Type.
+// MARK: - Type
+//
+// One face: SF Pro Rounded for everything the brand speaks in (titles, numbers, buttons),
+// SF Pro for reading text. Every level scales with Dynamic Type.
+//
+// display   34 bold rounded      big numbers
+// title     28 bold rounded      screen titles
+// title2    22 bold rounded      card headlines
+// title3    20 semibold rounded  section headers
+// headline  17 semibold rounded  tile titles, buttons
+// body      17 regular           reading text
+// subhead   15 regular           supporting text
+// footnote  13 regular           small print
+
 extension Font {
-    static let roomyHero = Font.system(size: 52, weight: .bold, design: .rounded).monospacedDigit()
-    static let roomyTitle = Font.system(.largeTitle, design: .rounded).weight(.bold)
+    static let roomyDisplay = Font.system(.largeTitle, design: .rounded).weight(.bold).monospacedDigit()
+    static let roomyTitle = Font.system(.title, design: .rounded).weight(.bold)
     static let roomyTitle2 = Font.system(.title2, design: .rounded).weight(.bold)
+    static let roomyTitle3 = Font.system(.title3, design: .rounded).weight(.semibold)
     static let roomyHeadline = Font.system(.headline, design: .rounded)
-    static let roomyNumber = Font.system(.title3, design: .rounded).weight(.semibold).monospacedDigit()
+    static let roomyNumber = Font.system(.headline, design: .rounded).monospacedDigit()
+
+    /// Older name for the display size.
+    static let roomyHero = roomyDisplay
 }
 
+// MARK: - Layout
+//
+// An 8-point grid. Cards and tiles share one corner radius; thumbnails use a smaller one.
+
 enum Spacing {
-    static let xs: CGFloat = 4, s: CGFloat = 8, m: CGFloat = 16, l: CGFloat = 24, xl: CGFloat = 32
-    static let corner: CGFloat = 22
+    static let xs: CGFloat = 4, s: CGFloat = 8, m: CGFloat = 16, l: CGFloat = 24, xl: CGFloat = 32, xxl: CGFloat = 48
+    /// Cards, tiles and sheets.
+    static let corner: CGFloat = 20
+    /// Icon tiles and small controls.
+    static let cornerSmall: CGFloat = 10
+    /// Photo thumbnails in grids.
+    static let thumbCorner: CGFloat = 6
+    /// Buttons.
+    static let buttonHeight: CGFloat = 52
 }
 
 /// Spring used for cards and the storage ring (stiffness 260, damping 22 from the brand motion spec).

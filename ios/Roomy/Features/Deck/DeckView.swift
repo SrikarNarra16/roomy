@@ -74,8 +74,7 @@ struct DeckView: View {
         .navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge: .bottom) {
             if !marked.isEmpty {
-                PrimaryButton(title: "Review \(marked.count) · \(Format.bytes(model.bytes(of: marked)))",
-                              systemImage: "trash", tint: .roomyCoral, foreground: .white) { showReview = true }
+                PrimaryButton(title: "Review \(marked.count) marked · \(Format.bytes(model.bytes(of: marked)))") { showReview = true }
                     .padding(.horizontal, Spacing.m).padding(.bottom, Spacing.s)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
@@ -109,18 +108,23 @@ struct DeckView: View {
         let offset = isTop ? drag : .zero
         return ZStack(alignment: .topLeading) {
             AssetImage(id: id)
-                .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).stroke(Color.roomyLine, lineWidth: 0.5))
-                .shadow(color: .black.opacity(0.12), radius: 18, y: 8)
+                .clipShape(RoundedRectangle(cornerRadius: Spacing.l, style: .continuous))
+                .shadow(color: .black.opacity(depth == 0 ? 0.12 : 0.05), radius: 16, y: 6)
             if isTop {
-                stamp("Delete", .roomyCoral, opacity: Double(-drag.width / 120), angle: 12).padding(24)
+                stamp("Delete", icon: "trash.fill", style: .delete, opacity: Double(-drag.width / 100))
+                    .padding(Spacing.m)
                     .frame(maxWidth: .infinity, alignment: .trailing)
-                stamp("Keep", .roomyMint, opacity: Double(drag.width / 120), angle: -12).padding(24)
-                stamp("Favourite", .roomySun, opacity: Double(-drag.height / 120), angle: 0).padding(.top, 24)
+                stamp("Keep", icon: "checkmark", style: .keep, opacity: Double(drag.width / 100))
+                    .padding(Spacing.m)
+                stamp("Favourite", icon: "heart.fill", style: .favourite, opacity: Double(-drag.height / 110))
+                    .padding(.top, Spacing.m)
                     .frame(maxWidth: .infinity)
             }
             if model.result.items[id]?.kind == .video {
-                Image(systemName: "play.circle.fill").font(.system(size: 54)).foregroundStyle(.white.opacity(0.9))
+                Image(systemName: "play.fill")
+                    .font(.system(size: 22, weight: .bold)).foregroundStyle(.white)
+                    .frame(width: 56, height: 56)
+                    .background(.black.opacity(0.45), in: Circle())
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
@@ -140,13 +144,28 @@ struct DeckView: View {
         }
     }
 
-    private func stamp(_ text: String, _ color: Color, opacity: Double, angle: Double) -> some View {
-        Text(text.uppercased())
-            .font(.system(.title2, design: .rounded).weight(.heavy))
-            .foregroundStyle(color)
-            .padding(.horizontal, 12).padding(.vertical, 6)
-            .overlay(RoundedRectangle(cornerRadius: 10).stroke(color, lineWidth: 3))
-            .rotationEffect(.degrees(angle))
+    private enum StampStyle { case delete, keep, favourite }
+
+    /// A calm label that fades in as you drag, in place of a loud rubber stamp.
+    private func stamp(_ text: String, icon: String, style: StampStyle, opacity: Double) -> some View {
+        let fill: Color = switch style {
+        case .delete: .black.opacity(0.7)
+        case .keep: .roomyAccentFill
+        case .favourite: .white
+        }
+        let foreground: Color = switch style {
+        case .delete: .white
+        case .keep: .roomyOnAccent
+        case .favourite: .roomyAccentFill
+        }
+        return Label(text, systemImage: icon)
+            .font(.system(.headline, design: .rounded).weight(.bold))
+            .foregroundStyle(foreground)
+            .padding(.horizontal, Spacing.m)
+            .frame(minHeight: 40)
+            .background(fill, in: Capsule())
+            .shadow(color: .black.opacity(0.15), radius: 6, y: 2)
+            .scaleEffect(0.9 + 0.1 * max(0, min(1, opacity)))
             .opacity(max(0, min(1, opacity)))
     }
 
@@ -166,9 +185,9 @@ struct DeckView: View {
         HStack(spacing: Spacing.l) {
             RoundButton(icon: "arrow.uturn.backward", tint: .roomyMuted, size: 48, label: "Undo") { undo() }
                 .disabled(history.isEmpty)
-            RoundButton(icon: "xmark", tint: .roomyCoral, size: 64, label: "Delete") { decide(.delete) }
-            RoundButton(icon: "heart.fill", tint: .roomySun, size: 52, label: "Favourite") { decide(.favorite) }
-            RoundButton(icon: "checkmark", tint: .roomyMint, size: 64, label: "Keep") { decide(.keep) }
+            RoundButton(icon: "xmark", tint: .roomyInk, size: 64, label: "Delete") { decide(.delete) }
+            RoundButton(icon: "heart.fill", tint: .roomyMint, size: 48, label: "Favourite") { decide(.favorite) }
+            RoundButton(icon: "checkmark", tint: .roomyOnAccent, size: 64, filled: true, label: "Keep") { decide(.keep) }
         }
         .disabled(index >= queue.count)
         .opacity(index >= queue.count ? 0.4 : 1)
@@ -176,10 +195,9 @@ struct DeckView: View {
 
     private var finished: some View {
         VStack(spacing: Spacing.m) {
-            Image(systemName: queue.isEmpty ? "photo.on.rectangle.angled" : "checkmark.seal.fill")
-                .font(.system(size: 56)).foregroundStyle(Color.roomyMint)
+            IconTile(systemImage: queue.isEmpty ? "photo.on.rectangle.angled" : "checkmark", size: 64)
             Text(queue.isEmpty ? "Nothing here yet" : "That's the whole deck")
-                .font(.roomyTitle2)
+                .font(.roomyTitle2).foregroundStyle(Color.roomyInk)
             Text(queue.isEmpty
                  ? (source == .onThisDay ? "No photos from this day in past years. Try the Time Machine." : "No photos to show here.")
                  : (marked.isEmpty ? "You kept everything. Nice." : "Review what you marked to make the room."))
@@ -234,15 +252,16 @@ private struct MarkedReview: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Spacing.xs), count: 3), spacing: Spacing.xs) {
                     ForEach(ids, id: \.self) { id in
-                        SelectableThumb(id: id, selected: selected.contains(id), onTap: {
+                        SelectableThumb(id: id, selected: selected.contains(id), dimUnselected: true, onTap: {
                             if selected.contains(id) { selected.remove(id) } else { selected.insert(id) }
                         }, onPreview: {})
                     }
                 }
                 .padding(Spacing.m)
             }
+            .background(Color.roomyCanvas.ignoresSafeArea())
             .navigationTitle("Marked to delete")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarLeading) { Button("Back") { dismiss() } } }
@@ -269,17 +288,18 @@ struct RoundButton: View {
     let icon: String
     let tint: Color
     var size: CGFloat = 60
+    var filled = false
     let label: String
     let action: () -> Void
+    @Environment(\.isEnabled) private var isEnabled
     var body: some View {
         Button(action: action) {
             Image(systemName: icon)
-                .font(.system(size: size * 0.38, weight: .bold))
-                .foregroundStyle(tint)
+                .font(.system(size: size * 0.36, weight: .bold))
+                .foregroundStyle(isEnabled ? tint : Color.roomyTertiary)
                 .frame(width: size, height: size)
-                .background(Color.roomySurface, in: Circle())
-                .overlay(Circle().stroke(Color.roomyLine, lineWidth: 0.5))
-                .shadow(color: .black.opacity(0.08), radius: 8, y: 4)
+                .background(filled ? Color.roomyAccentFill : Color.roomySurface, in: Circle())
+                .shadow(color: .black.opacity(0.06), radius: 8, y: 3)
         }
         .buttonStyle(PressableStyle())
         .accessibilityLabel(label)
@@ -310,10 +330,13 @@ struct MonthPickerView: View {
     var body: some View {
         let data = rows
         List {
-            Button { onPick(.selfies) } label: { Label("Selfies", systemImage: "person.crop.square") }
+            Button { onPick(.selfies) } label: {
+                Label { Text("Selfies").foregroundStyle(Color.roomyInk) } icon: { Image(systemName: "person.crop.square").foregroundStyle(Color.roomyMint) }
+            }
             ForEach(data.keys.sorted(by: >), id: \.self) { year in
                 Section {
-                    Button("All of \(String(year))") { onPick(.year(year)) }.fontWeight(.semibold)
+                    Button("All of \(String(year))") { onPick(.year(year)) }
+                        .fontWeight(.semibold).foregroundStyle(Color.roomyLink)
                     ForEach(data[year] ?? []) { row in
                         Button { onPick(.month(year: row.year, month: row.month)) } label: {
                             HStack {
@@ -326,6 +349,8 @@ struct MonthPickerView: View {
                 } header: { Text(String(year)) }
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(Color.roomyCanvas.ignoresSafeArea())
         .navigationTitle("Time Machine")
     }
 }

@@ -112,8 +112,28 @@ enum SampleLibrary {
                 cg.fill(CGRect(x: x, y: y - w * 2, width: w / 4, height: w * 2))
                 cg.fillEllipse(in: CGRect(x: x - w / 2, y: y - w * 3, width: w * 1.2, height: w * 1.6))
             }
+
+            // Film grain, like a real camera sensor. Flat drawn shapes alone look "blurry" to the sharpness check.
+            grain.draw(at: .zero)
         }
     }
+
+    /// One shared sheet of fine speckles, drawn over every scene before any blur or darkening.
+    private static let grain: UIImage = {
+        var rng = SeededRandom(seed: 0xC0FFEE)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = false
+        return UIGraphicsImageRenderer(size: size, format: format).image { ctx in
+            let cg = ctx.cgContext
+            for _ in 0..<22_000 {
+                let light = rng.next(in: 0...1) > 0.5
+                cg.setFillColor(UIColor(white: light ? 1 : 0, alpha: CGFloat(rng.next(in: 0.12...0.3))).cgColor)
+                cg.fill(CGRect(x: CGFloat(rng.next(in: 0...1197)).rounded(), y: CGFloat(rng.next(in: 0...897)).rounded(),
+                               width: 3, height: 3))
+            }
+        }
+    }()
 
     private static func blurred(_ image: UIImage) -> UIImage {
         guard let input = CIImage(image: image) else { return image }

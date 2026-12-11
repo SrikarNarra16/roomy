@@ -76,6 +76,8 @@ struct ScanEngine {
     /// Cosine distance between Vision feature prints below which two shots count as look-alikes.
     /// Starting value; tune on real libraries in testing (phase 6).
     static let similarThreshold = 0.12
+    /// Fallback when there's no feature print: difference hashes this many bits apart or closer are look-alikes.
+    static let hashThreshold = 6
     /// Largest group shown at once, so nobody is asked to review thousands in one go.
     static let maxGroupSize = 50
 
@@ -156,7 +158,7 @@ struct ScanEngine {
 
     private func analyse(_ asset: PHAsset, item: MediaItem, wantFeature: Bool, wantFaces: Bool) async -> Analysis? {
         if let cached = await cache.get(item.id),
-           !wantFeature || cached.feature != nil,
+           !wantFeature || cached.feature != nil || cached.dhashBits != nil,
            !item.isScreenshot || cached.screenshotKind != nil {
             return cached
         }
@@ -191,14 +193,24 @@ struct ScanEngine {
     private func group(_ items: [MediaItem], kind: SimilarGroup.Kind, gap: Int64,
                        analyses: [String: Analysis], items byId: [String: MediaItem]) -> [SimilarGroup] {
         var vectors: [String: [Float]] = [:]
-        for m in items { vectors[m.id] = analyses[m.id]?.featureVector }
+        var hashes: [String: UInt64] = [:]
+        for m in items {
+            vectors[m.id] = analyses[m.id]?.featureVector
+            hashes[m.id] = analyses[m.id]?.dhash
+        }
         let clusters = clusterSimilar(items.map { Clusterable(id: $0.id, createdAt: $0.createdAt) }, maxGapSec: gap) { a, b in
-            guard let va = vectors[a], let vb = vectors[b], va.count == vb.count else { return false }
             if kind == .videos, let ma = byId[a], let mb = byId[b] {
                 let longer = max(ma.durationSec, mb.durationSec), shorter = min(ma.durationSec, mb.durationSec)
                 if longer > 0, shorter / longer < 0.85 { return false }
             }
-            return cosineDistance(va, vb) < Self.similarThreshold
+            // Vision's feature print when both shots have one; otherwise the simpler difference hash.
+            if let va = vectors[a], let vb = vectors[b], va.count == vb.count, !va.isEmpty {
+                return cosineDistance(va, vb) < Self.similarThreshold
+            }
+            if let ha = hashes[a], let hb = hashes[b] {
+                return hamming(ha, hb) <= Self.hashThreshold
+            }
+            return false
         }
         return clusters.flatMap { $0.chunked(Self.maxGroupSize) }.compactMap {
             makeGroup($0, kind: kind, analyses: analyses, items: byId)

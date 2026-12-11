@@ -21,7 +21,7 @@ struct PileReviewView: View {
     private var pageIds: [String] { Array(allIds.dropFirst(page * Self.batch).prefix(Self.batch)) }
     private var pageCount: Int { max(1, Int(ceil(Double(allIds.count) / Double(Self.batch)))) }
     private var isSmart: Bool { kind == .blurry || kind == .expiredScreenshots }
-    private var shrinks: Bool { kind == .largeVideos || kind == .livePhotos }
+    private var shrinks: Bool { kind.shrinks }
 
     var body: some View {
         ScrollView {
@@ -35,7 +35,7 @@ struct PileReviewView: View {
             .padding(Spacing.m)
         }
         .background(Color.roomyCanvas.ignoresSafeArea())
-        .navigationTitle(title)
+        .navigationTitle(kind.title)
         .navigationBarTitleDisplayMode(.large)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -58,16 +58,14 @@ struct PileReviewView: View {
     }
 
     private var grid: some View {
-        let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 3)
-        return LazyVGrid(columns: columns, spacing: 8) {
+        let columns = Array(repeating: GridItem(.flexible(), spacing: Spacing.xs), count: 3)
+        return LazyVGrid(columns: columns, spacing: Spacing.xs) {
             ForEach(pageIds, id: \.self) { id in
-                SelectableThumb(id: id, selected: selected.contains(id),
+                SelectableThumb(id: id, selected: selected.contains(id), dimUnselected: autoPicked,
                                 onTap: { toggle(id) }, onPreview: { preview = PreviewID(id: id) })
                     .overlay(alignment: .bottomTrailing) {
                         if kind == .largeVideos, let item = model.result.items[id] {
-                            Text(Format.bytes(item.bytes)).font(.caption2.weight(.bold)).foregroundStyle(.white)
-                                .padding(.horizontal, 6).padding(.vertical, 3)
-                                .background(.black.opacity(0.6), in: Capsule()).padding(6)
+                            Badge(text: Format.bytes(item.bytes)).padding(6)
                         }
                     }
             }
@@ -84,25 +82,17 @@ struct PileReviewView: View {
                 .disabled(page >= pageCount - 1)
         }
         .font(.subheadline.weight(.semibold))
+        .foregroundStyle(Color.roomyLink)
     }
 
-    @ViewBuilder private var bottomBar: some View {
+    private var bottomBar: some View {
         let marked = selected.intersection(allIds)
-        VStack(spacing: 0) {
-            if shrinks {
-                HStack(spacing: Spacing.s) {
-                    SecondaryButton(title: kind == .largeVideos ? "Compress \(marked.count)" : "Keep as stills") {
-                        Task { await shrink(Array(marked)) }
-                    }
-                    .disabled(marked.isEmpty || busy)
-                }
-                .padding(.horizontal, Spacing.m)
-                .padding(.top, Spacing.s)
-                .background(.bar)
-            }
-            ConfirmBar(count: marked.count, bytes: model.bytes(of: marked), busy: busy) {
-                Task { await deleteMarked(Array(marked)) }
-            }
+        var shrinkAction: (() -> Void)?
+        if shrinks { shrinkAction = { Task { await shrink(Array(marked)) } } }
+        return ConfirmBar(count: marked.count, bytes: model.bytes(of: marked), busy: busy,
+                          secondaryTitle: shrinks ? (kind == .largeVideos ? "Compress" : "Make stills") : nil,
+                          secondaryAction: shrinkAction) {
+            Task { await deleteMarked(Array(marked)) }
         }
     }
 
@@ -159,17 +149,6 @@ struct PileReviewView: View {
 
     // MARK: - Text
 
-    private var title: String {
-        switch kind {
-        case .similar: "Look-alikes"
-        case .blurry: "Blurry and dark"
-        case .screenshots: "Screenshots"
-        case .expiredScreenshots: "Expired screenshots"
-        case .largeVideos: "Big videos"
-        case .livePhotos: "Live Photos"
-        }
-    }
-
     private var explainer: String {
         switch kind {
         case .similar: "Sets of nearly identical shots."
@@ -188,11 +167,16 @@ private struct FreeLimitNote: View {
     let action: () -> Void
     var body: some View {
         Card {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("You've used today's free smart picks").font(.roomyHeadline)
-                Text("You can still pick by hand. Roomy Pro picks for you with no daily limit.")
-                    .font(.subheadline).foregroundStyle(Color.roomyMuted)
-                Button("See Roomy Pro", action: action).font(.subheadline.weight(.semibold))
+            HStack(alignment: .top, spacing: Spacing.m) {
+                IconTile(systemImage: "sparkles")
+                VStack(alignment: .leading, spacing: Spacing.xs) {
+                    Text("You've used today's free smart picks").font(.roomyHeadline).foregroundStyle(Color.roomyInk)
+                    Text("You can still pick by hand. Roomy Pro picks for you with no daily limit.")
+                        .font(.subheadline).foregroundStyle(Color.roomyMuted)
+                    Button("See Roomy Pro", action: action)
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(Color.roomyLink)
+                        .padding(.top, Spacing.xs)
+                }
             }
         }
     }
@@ -207,9 +191,9 @@ private struct ExpiredLegend: View {
             HStack(spacing: 6) {
                 ForEach(ScreenshotRules.Kind.allCases.filter { counts[$0] != nil }, id: \.self) { kind in
                     Text("\(label(kind)) \(counts[kind] ?? 0)")
-                        .font(.caption.weight(.semibold))
-                        .padding(.horizontal, 10).padding(.vertical, 6)
-                        .background(Color.roomySurface2, in: Capsule())
+                        .font(.footnote.weight(.semibold)).foregroundStyle(Color.roomyInk)
+                        .padding(.horizontal, 12).frame(minHeight: 32)
+                        .background(Color.roomySurface, in: Capsule())
                 }
             }
         }

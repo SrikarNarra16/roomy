@@ -9,7 +9,7 @@ struct RoomyApp: App {
         WindowGroup {
             RootView()
                 .environment(model)
-                .tint(.roomyMint)
+                .tint(.roomyLink)
                 .onChange(of: scenePhase) { _, phase in
                     guard phase == .active else { return }
                     model.refreshAccess()
@@ -44,13 +44,15 @@ struct AccessDeniedView: View {
     var body: some View {
         VStack(spacing: Spacing.l) {
             Spacer()
-            RoomyMark().frame(width: 88)
-            Text("Roomy needs your photos to help")
-                .font(.roomyTitle2).multilineTextAlignment(.center)
-            Text("Photo access is turned off. Everything Roomy does happens on your iPhone, and nothing is deleted unless you confirm it.")
-                .foregroundStyle(Color.roomyMuted).multilineTextAlignment(.center)
+            IconTile(systemImage: "photo.on.rectangle", size: 88)
+            VStack(spacing: Spacing.s) {
+                Text("Roomy needs your photos to help")
+                    .font(.roomyTitle2).foregroundStyle(Color.roomyInk).multilineTextAlignment(.center)
+                Text("Photo access is turned off. Everything Roomy does happens on your iPhone, and nothing is deleted unless you confirm it.")
+                    .foregroundStyle(Color.roomyMuted).multilineTextAlignment(.center)
+            }
             Spacer()
-            PrimaryButton(title: "Open Settings", systemImage: "gear") {
+            PrimaryButton(title: "Open Settings") {
                 if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
             }
         }

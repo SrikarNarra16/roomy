@@ -1,39 +1,127 @@
 import SwiftUI
 import RoomyCore
 
-/// The primary action: mint fill, ink label, full width, with a light haptic.
+// MARK: - Buttons
+
+enum RoomyButtonKind { case accent, destructive }
+
+/// The main action on a screen: full width, capsule, accent fill with white text (or red for the final delete).
 struct PrimaryButton: View {
     let title: String
     var systemImage: String?
-    var tint: Color = .roomyMint
-    var foreground: Color = .roomyOnMint
+    var kind: RoomyButtonKind = .accent
     let action: () -> Void
+    @Environment(\.isEnabled) private var isEnabled
     @State private var taps = 0
     @AppStorage("haptics") private var hapticsOn = true
 
     var body: some View {
         Button { taps += 1; action() } label: {
-            Label { Text(title) } icon: { if let systemImage { Image(systemName: systemImage) } }
-                .font(.roomyHeadline)
-                .frame(maxWidth: .infinity, minHeight: 54)
-                .foregroundStyle(foreground)
-                .background(tint, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            HStack(spacing: Spacing.s) {
+                if let systemImage { Image(systemName: systemImage).font(.body.weight(.semibold)) }
+                Text(title).lineLimit(1).minimumScaleFactor(0.8)
+            }
+            .font(.roomyHeadline)
+            .foregroundStyle(isEnabled ? foreground : Color.roomyTertiary)
+            .frame(maxWidth: .infinity, minHeight: Spacing.buttonHeight)
+            .padding(.horizontal, Spacing.m)
+            .background(isEnabled ? fill : Color.roomySurface2, in: Capsule())
+            .contentShape(Capsule())
         }
         .buttonStyle(PressableStyle())
         .sensoryFeedback(.impact(weight: .light), trigger: taps) { _, _ in hapticsOn }
     }
+
+    private var fill: Color { kind == .destructive ? .roomyDanger : .roomyAccentFill }
+    private var foreground: Color { kind == .destructive ? .white : .roomyOnAccent }
 }
 
+/// A quieter full-width action on the neutral fill.
 struct SecondaryButton: View {
     let title: String
+    var systemImage: String?
     let action: () -> Void
+    @Environment(\.isEnabled) private var isEnabled
+
     var body: some View {
-        Button(title, action: action)
+        Button(action: action) {
+            HStack(spacing: Spacing.s) {
+                if let systemImage { Image(systemName: systemImage).font(.body.weight(.semibold)) }
+                Text(title).lineLimit(1).minimumScaleFactor(0.8)
+            }
             .font(.roomyHeadline)
-            .frame(maxWidth: .infinity, minHeight: 50)
-            .foregroundStyle(Color.roomyInk)
-            .background(Color.roomySurface2, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .buttonStyle(PressableStyle())
+            .foregroundStyle(isEnabled ? Color.roomyInk : Color.roomyTertiary)
+            .frame(maxWidth: .infinity, minHeight: Spacing.buttonHeight)
+            .padding(.horizontal, Spacing.m)
+            .background(Color.roomySurface2, in: Capsule())
+            .contentShape(Capsule())
+        }
+        .buttonStyle(PressableStyle())
+    }
+}
+
+/// A compact capsule button for bars and cards.
+struct PillButton: View {
+    let title: String
+    var systemImage: String?
+    var kind: Kind = .accent
+    let action: () -> Void
+    @Environment(\.isEnabled) private var isEnabled
+
+    enum Kind { case accent, destructive, neutral }
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                if let systemImage { Image(systemName: systemImage).font(.subheadline.weight(.semibold)) }
+                Text(title).lineLimit(1)
+            }
+            .font(.system(.subheadline, design: .rounded).weight(.semibold))
+            .foregroundStyle(isEnabled ? foreground : Color.roomyTertiary)
+            .padding(.horizontal, Spacing.m)
+            .frame(minHeight: 44)
+            .background(isEnabled ? fill : Color.roomySurface2, in: Capsule())
+            .contentShape(Capsule())
+        }
+        .buttonStyle(PressableStyle())
+    }
+
+    private var fill: Color {
+        switch kind {
+        case .accent: .roomyAccentFill
+        case .destructive: .roomyDanger
+        case .neutral: .roomySurface2
+        }
+    }
+
+    private var foreground: Color {
+        switch kind {
+        case .accent: .roomyOnAccent
+        case .destructive: .white
+        case .neutral: .roomyInk
+        }
+    }
+}
+
+/// A round icon button, like the close and settings buttons.
+struct CircleIconButton: View {
+    let systemImage: String
+    let label: String
+    var size: CGFloat = 36
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.system(size: size * 0.42, weight: .semibold))
+                .foregroundStyle(Color.roomyInk)
+                .frame(width: size, height: size)
+                .background(Color.roomySurface, in: Circle())
+                .overlay(Circle().stroke(Color.roomyLine, lineWidth: 0.5))
+                .contentShape(Circle())
+        }
+        .buttonStyle(PressableStyle())
+        .accessibilityLabel(label)
     }
 }
 
@@ -42,46 +130,138 @@ struct PressableStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .opacity(configuration.isPressed ? 0.9 : 1)
             .animation(.roomySpring, value: configuration.isPressed)
     }
 }
 
-/// A rounded card on the surface colour.
+// MARK: - Surfaces
+
+/// A flat rounded card on the surface colour. No borders or shadows: the canvas colour does the separating.
 struct Card<Content: View>: View {
+    var padding: CGFloat = Spacing.m
     @ViewBuilder var content: Content
     var body: some View {
         content
-            .padding(Spacing.m)
+            .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Color.roomySurface, in: RoundedRectangle(cornerRadius: Spacing.corner, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: Spacing.corner, style: .continuous).stroke(Color.roomyLine, lineWidth: 0.5))
     }
 }
 
-/// The storage ring: how full the phone is, with the part Roomy can free shown in mint.
+/// The one icon style in Roomy: an SF Symbol in the accent colour on a soft accent square.
+struct IconTile: View {
+    let systemImage: String
+    var size: CGFloat = 36
+    var muted = false
+
+    var body: some View {
+        Image(systemName: systemImage)
+            .font(.system(size: size * 0.44, weight: .semibold))
+            .foregroundStyle(muted ? Color.roomyMuted : Color.roomyLink)
+            .frame(width: size, height: size)
+            .background(muted ? Color.roomySurface2 : Color.roomyAccentSoft,
+                        in: RoundedRectangle(cornerRadius: Spacing.cornerSmall, style: .continuous))
+            .accessibilityHidden(true)
+    }
+}
+
+/// A section title above a group of cards.
+struct SectionHeader: View {
+    let title: String
+    var body: some View {
+        Text(title)
+            .font(.roomyTitle3)
+            .foregroundStyle(Color.roomyInk)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, Spacing.s)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// A tappable row inside a card: icon tile, title, subtitle and a chevron.
+struct RowLink: View {
+    let systemImage: String
+    let title: String
+    var subtitle: String?
+    var trailing: String?
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: Spacing.m) {
+                IconTile(systemImage: systemImage)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.roomyHeadline).foregroundStyle(Color.roomyInk)
+                    if let subtitle {
+                        Text(subtitle).font(.subheadline).foregroundStyle(Color.roomyMuted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                Spacer(minLength: Spacing.s)
+                if let trailing {
+                    Text(trailing).font(.subheadline.weight(.semibold)).foregroundStyle(Color.roomyLink)
+                }
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Color.roomyTertiary)
+            }
+            .padding(.vertical, Spacing.s + 4)
+            .padding(.horizontal, Spacing.m)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressableStyle())
+    }
+}
+
+/// A hairline between rows, inset to line up with the row text.
+struct RowDivider: View {
+    var inset: CGFloat = Spacing.m + 36 + Spacing.m
+    var body: some View {
+        Rectangle().fill(Color.roomyLine).frame(height: 0.5).padding(.leading, inset)
+    }
+}
+
+/// A small tick and words, for empty piles and finished steps.
+struct AllClearLabel: View {
+    var text = "All clear"
+    var body: some View {
+        HStack(spacing: Spacing.xs) {
+            Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.roomyMint)
+            Text(text).foregroundStyle(Color.roomyMuted)
+        }
+        .font(.subheadline)
+    }
+}
+
+// MARK: - Storage ring
+
+/// How full the phone is. The used part is the accent; the slice Roomy can free is a lighter accent at the end.
 struct StorageRing: View {
     /// 0...1 of device storage used.
     var used: Double
-    /// 0...1 of device storage Roomy can free (drawn at the end of the used arc).
+    /// 0...1 of device storage Roomy can free.
     var reclaimable: Double
-    var lineWidth: CGFloat = 18
+    var lineWidth: CGFloat = 12
 
     var body: some View {
         ZStack {
             Circle().stroke(Color.roomySurface2, lineWidth: lineWidth)
             Circle()
                 .trim(from: 0, to: max(used - reclaimable, 0))
-                .stroke(Color.roomyInk.opacity(0.85), style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-            Circle()
-                .trim(from: max(used - reclaimable, 0), to: used)
                 .stroke(Color.roomyMint, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
                 .rotationEffect(.degrees(-90))
+            if reclaimable > 0.002 {
+                Circle()
+                    .trim(from: max(used - reclaimable, 0), to: used)
+                    .stroke(Color.roomyMint.opacity(0.35), style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+            }
         }
         .animation(.roomySpring, value: used)
         .animation(.roomySpring, value: reclaimable)
         .accessibilityElement()
-        .accessibilityLabel("Storage \(Int(used * 100)) percent used, \(Int(reclaimable * 100)) percent can be freed")
+        .accessibilityLabel("Storage \(Int((used * 100).rounded())) percent used")
     }
 }
 

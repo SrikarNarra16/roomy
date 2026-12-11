@@ -39,6 +39,20 @@ enum Analyzer {
         return (buffer.map(Int.init), w, h)
     }
 
+    /// The image squeezed to 9x8 grey pixels, the input for a difference hash.
+    static func gray9x8(_ image: CGImage) -> [Int]? {
+        var buffer = [UInt8](repeating: 0, count: 72)
+        let drawn = buffer.withUnsafeMutableBytes { ptr -> Bool in
+            guard let ctx = CGContext(data: ptr.baseAddress, width: 9, height: 8, bitsPerComponent: 8, bytesPerRow: 9,
+                                      space: CGColorSpaceCreateDeviceGray(),
+                                      bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return false }
+            ctx.interpolationQuality = .medium
+            ctx.draw(image, in: CGRect(x: 0, y: 0, width: 9, height: 8))
+            return true
+        }
+        return drawn ? buffer.map(Int.init) : nil
+    }
+
     /// Sharpness, brightness and, when asked, a feature print, face quality and screenshot text.
     /// Synchronous so it can run inside an autorelease pool; returns the image for the async aesthetics pass.
     static func basic(_ asset: PHAsset, wantFeature: Bool, wantFaces: Bool, isScreenshot: Bool) -> (Analysis, CGImage)? {
@@ -63,6 +77,9 @@ enum Analyzer {
             }
             if wantFeature, let obs = featureRequest.results?.first, obs.elementType == .float {
                 analysis.feature = obs.data
+            }
+            if wantFeature, let tiny = gray9x8(image) {
+                analysis.dhashBits = Int64(bitPattern: dHash(tiny))
             }
             if wantFaces {
                 let q = (faceRequest.results ?? []).compactMap(\.faceCaptureQuality).map(Double.init)

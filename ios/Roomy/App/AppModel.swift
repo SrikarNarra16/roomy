@@ -240,17 +240,18 @@ final class AppModel {
 
     func pile(_ kind: PileKind) -> Pile? { result.piles[kind] }
 
-    /// How many photos were taken on today's date in past years. Cached, because the home screen asks often.
-    var onThisDayCount: Int {
+    /// Photos taken on today's date in past years, oldest first. Cached, because the home screen asks often.
+    var onThisDayIds: [String] {
         let key = "\(Self.dayString(Date()))-\(result.orderedIds.count)-\(result.orderedIds.first ?? "")"
         if key == onThisDayKey { return onThisDayCached }
-        let count = DeckSource.onThisDay.ids(in: result).count
+        let ids = DeckSource.onThisDay.ids(in: result)
         onThisDayKey = key
-        onThisDayCached = count
-        return count
+        onThisDayCached = ids
+        return ids
     }
+    var onThisDayCount: Int { onThisDayIds.count }
     @ObservationIgnored private var onThisDayKey = ""
-    @ObservationIgnored private var onThisDayCached = 0
+    @ObservationIgnored private var onThisDayCached: [String] = []
 
     func bytes(of ids: some Sequence<String>) -> Int64 { ids.reduce(0) { $0 + (result.items[$1]?.bytes ?? 0) } }
 
