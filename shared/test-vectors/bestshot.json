@@ -1,0 +1,26 @@
+{"description": "BestShot.pick(group). Signals: sharpness, aesthetics, eyesOpen; size w x h; t = createdAt.",
+ "cases": [
+  {"name": "sharpest balanced wins",
+   "group": [
+    {"id": "p1", "sharpness": 100, "aesthetics": 0.6, "eyes": 0.9, "w": 4000, "h": 3000, "t": 10},
+    {"id": "p2", "sharpness": 400, "aesthetics": 0.7, "eyes": 0.2, "w": 4000, "h": 3000, "t": 11},
+    {"id": "p3", "sharpness": 20, "aesthetics": 0.9, "eyes": 1.0, "w": 2000, "h": 1500, "t": 12}],
+   "keep": "p2", "delete": ["p1", "p3"]},
+  {"name": "favourite always kept",
+   "group": [
+    {"id": "p1", "sharpness": 100, "aesthetics": 0.6, "eyes": 0.9, "w": 4000, "h": 3000, "t": 10},
+    {"id": "p2", "sharpness": 400, "aesthetics": 0.7, "eyes": 0.2, "w": 4000, "h": 3000, "t": 11},
+    {"id": "p3", "sharpness": 20, "aesthetics": 0.9, "eyes": 1.0, "w": 2000, "h": 1500, "t": 12, "favorite": true}],
+   "keep": "p3", "delete": ["p1", "p2"]},
+  {"name": "two favourites: best favourite kept, other favourite never deleted",
+   "group": [
+    {"id": "p1", "sharpness": 100, "aesthetics": 0.6, "eyes": 0.9, "w": 4000, "h": 3000, "t": 10, "favorite": true},
+    {"id": "p2", "sharpness": 400, "aesthetics": 0.7, "eyes": 0.2, "w": 4000, "h": 3000, "t": 11},
+    {"id": "p3", "sharpness": 20, "aesthetics": 0.9, "eyes": 1.0, "w": 2000, "h": 1500, "t": 12, "favorite": true}],
+   "keep": "p1", "delete": ["p2"]},
+  {"name": "exact tie goes to newer",
+   "group": [
+    {"id": "a", "sharpness": 50, "w": 100, "h": 100, "t": 1},
+    {"id": "b", "sharpness": 50, "w": 100, "h": 100, "t": 2}],
+   "keep": "b", "delete": ["a"]}
+ ]}

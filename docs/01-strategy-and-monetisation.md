@@ -1,0 +1,65 @@
+# Roomy — strategy and monetisation (v0.1, 2026-12-11)
+
+Working name **Roomy** ("make room for new memories"). Trademark, domain and store-name checks are still open.
+Chosen by Srikar on 2026-12-11 for biggest audience + easiest build.
+
+## The market (third-party estimates, not company figures)
+- Cleanup (Codeway/Deep Flow): ~$11M/mo (Airbridge) to ~$15M/mo (GetAppNiche, Dec 2026), ~2M downloads/mo,
+  4.7★ from 737K ratings; weekly plans $5.95–$11.99, yearly $29.99; ~3,800 active Meta ads.
+- Swipewipe: started 2022 as a side project by a designer + one developer; 25M+ downloads by Aug 2026;
+  ~$1M/mo App Store estimate; acquired by MWM in June 2024 (exit precedent).
+- Weekly plans dominate the category: $200–$600/yr at weekly prices (onebuckapps, Sep 2026).
+
+## What users hate (review analyses; sources are competitors, so treat as directional)
+- Free trials that turn into charges fast; weekly billing mistaken for a one-time price; hard cancellation.
+- Scare screens ("storage critical", "virus"), fake "junk" numbers that free little real space.
+- Paywalled delete after a free scan; broad tracking (most leaders declare tracking linked to you).
+
+## Platform rules that shape the product
+- Apple Guideline 4.3(b) (tightened June 2026): no apps "indistinguishable from what's already widely available".
+  Dozens of new cleaners launched in 2026, so Roomy must be visibly different, not a reskin.
+- Apple 2.3 / Google Play Deceptive Behavior: no fake system-junk, RAM or virus claims. We only measure what we
+  can actually free (photo/video bytes), and say so.
+
+## Positioning: "The honest phone cleaner."
+1. **No weekly subscriptions. No scare screens. No tracking.** Privacy label target: "Data Not Collected".
+   Everything runs on the phone; photos never leave it.
+2. **Smart, not just swipe.** On-device AI picks the best shot in each burst/similar set, spots blurry and
+   accidental photos, and finds screenshots that have expired (boarding passes, OTPs, QR codes, receipts,
+   forwarded "good morning" images).
+3. **Shows real money saved.** "You can stay on your 50 GB iCloud plan" — bytes turned into iCloud/Google One
+   cost avoided.
+4. **A daily 60-second ritual.** "On this day" swipe deck, streaks, home-screen widget.
+5. **Shareable Storage Recap.** "I freed 12.4 GB with Roomy" cards — free organic growth.
+6. **Design** that beats the category: native SwiftUI and Jetpack Compose, fluid card physics, haptics.
+
+## Plans
+| | Free | Roomy Pro |
+|---|---|---|
+| Price (US) | $0 | $4.99/mo · $19.99/yr (3-day trial) · $39.99 lifetime |
+| Full scan + storage breakdown | yes | yes |
+| Swipe review (all photos, On This Day) | unlimited | unlimited |
+| Manual delete | unlimited | unlimited |
+| Smart cleanup (similar/duplicates with best-shot pick, blurry, expired screenshots) | 20 groups/day | unlimited |
+| Video compression, Live Photo → still | 3 / day | unlimited |
+| Storage Recap share card, streaks, widget | yes | yes + themes |
+| Alternate app icons, themes | – | yes |
+
+Regional pricing via store tiers (India ≈ ₹149/mo, ₹699/yr, ₹1,499 lifetime). No weekly plan at launch.
+Paywall shown after the first scan ("You can free 8.4 GB"), with a clear close button; never blocks deleting.
+
+## Illustrative numbers (not a forecast)
+At 30k downloads/month, 4% paying, ~$15 net per payer-year ≈ $18k/yr run-rate gained each month of cohorts.
+Category leaders earn far more mainly by buying ads; we start organic and add paid ads once LTV is known.
+
+## Growth plan
+1. TikTok / Reels / Shorts: "swiping through my 2019 camera roll", "I freed 30 GB in 5 minutes" (the format
+   that is native to this category). Srikar + student creators.
+2. Storage Recap share cards with a link to the app.
+3. ASO: "photo cleaner", "storage cleaner", "delete duplicate photos", "free up space", "no subscription cleaner".
+4. Reddit/forums where people ask for an honest cleaner (r/iphone, r/apple, r/android) within community rules.
+5. Product Hunt; press angle: "the cleaner with no weekly subscription and no tracking".
+6. Later: Apple Search Ads and Meta once paid conversion and refunds are measured.
+
+## Exit angle
+Utility studios (MWM, Codeway, MacPaw, Bending Spoons-style buyers) buy apps with strong organic installs and ratings.

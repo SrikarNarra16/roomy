@@ -1,0 +1,48 @@
+# Roomy — product spec, v1
+
+## Core loop
+Open → instant storage ring ("You can make 8.4 GB of room") → pick a smart pile or start the swipe deck →
+review → confirm delete (system confirmation, items go to Recently Deleted / Trash for 30 days) → celebrate
+with room made + Recap card.
+
+## v1 features
+1. **Onboarding**: 3 screens, photo permission (full or limited handled gracefully), first scan with live progress.
+2. **Home**: storage ring (device used/free, photo library size, reclaimable), smart piles with counts and sizes,
+   daily deck, streak.
+3. **Smart piles** (on-device):
+   - Similar & duplicates (feature-print clustering) with best-shot auto-pick (aesthetics + sharpness + faces open).
+   - Blurry & accidental (low sharpness, pocket shots, very dark).
+   - Screenshots, with "expired" sub-pile (OCR: boarding pass, OTP, QR, receipt, ticket older than 30 days).
+   - Large videos (sorted by size) + compress (HEVC) with before/after size.
+   - Live Photos → convert to still (saves the video half).
+   - Forwarded images (WhatsApp/Telegram albums, memes, "good morning" style) where detectable.
+4. **Swipe deck**: all photos, by month/year, or "On this day". Left = delete pile, right = keep, up = favourite.
+   Undo. Batch confirm.
+5. **Review & confirm**: grid of everything marked, total size, one confirm → system delete dialog.
+6. **Recap**: share card (room made, photos reviewed, streak); no personal photos on the card by default.
+7. **Pro**: paywall, restore purchases, manage subscription link.
+8. **Widget**: room you can make today / streak; quick launch into deck.
+9. **Settings**: iCloud/Google One plan reminder, haptics, theme, alternate icons, privacy page.
+
+## Extras that set Roomy apart (in v1, chosen so they don't slow launch)
+1. **Camera Roll Wrapped**: a Spotify-Wrapped-style story of your year in photos, built on the phone
+   (photos taken, busiest day, top months, selfie and screenshot share, places from photo locations,
+   room made). Shareable cards with no private photos unless you pick them.
+2. **Time Machine deck**: swipe any month or year, or "On this day", with a scrubber.
+3. **Best-shot AI**: in every burst or look-alike set, Roomy keeps the sharpest, best-composed shot with eyes open.
+4. **Expired screenshots**: finds old boarding passes, OTPs, tickets, QR codes, receipts and delivery updates.
+5. **Cloud bill check**: shows whether freeing space keeps you on a cheaper iCloud or Google One plan.
+6. **Live progress**: Live Activity and Dynamic Island on iPhone, ongoing notification on Android, while scanning or compressing.
+7. **Interactive widgets** and **Shortcuts / Siri** ("Clean my screenshots").
+8. **Protected memories**: favourites, hidden items and photos you mark "keep forever" are never suggested.
+
+## Later (v1.x)
+Private vault, contacts merge, natural-language photo search, family-shared libraries, Apple Watch streak.
+
+## Not in v1
+Contacts merge, email cleanup, vault, cloud sync, accounts, ads, analytics SDKs.
+
+## Quality bars
+- First scan of 20k photos: results stream within 2 s; full similarity pass in background, battery-aware.
+- Never delete without the OS confirmation; never touch hidden/locked albums.
+- 60 fps swipe on mid-range Android; Dynamic Type / font scale; VoiceOver/TalkBack; reduce-motion respected.

@@ -1,0 +1,12 @@
+{"description": "clusterSimilar(items, maxGapSec, similarPairs). Pairs are unordered.",
+ "cases": [
+  {"name": "two bursts", "maxGap": 30,
+   "items": [["a", 0], ["b", 5], ["c", 100], ["d", 103], ["e", 500]],
+   "similar": [["a", "b"], ["c", "d"], ["b", "c"]],
+   "expected": [["a", "b"], ["c", "d"]]},
+  {"name": "transitive chain", "maxGap": 30,
+   "items": [["z", 40], ["x", 0], ["y", 20]],
+   "similar": [["x", "y"], ["y", "z"]],
+   "expected": [["x", "y", "z"]]},
+  {"name": "nothing similar", "maxGap": 30, "items": [["a", 0], ["b", 1]], "similar": [], "expected": []}
+ ]}

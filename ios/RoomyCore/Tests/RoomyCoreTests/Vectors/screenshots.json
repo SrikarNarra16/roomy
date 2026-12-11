@@ -1,0 +1,18 @@
+{"description": "ScreenshotRules.classify(text) and isExpired(kind, createdAt, now).",
+ "classify": [
+  {"text": "Your OTP is 482913. Do not share it.", "kind": "OTP"},
+  {"text": "Use verification code 7731 to sign in", "kind": "OTP"},
+  {"text": "BOARDING PASS  Gate 22  Seat 14A  DEL > BOM", "kind": "BOARDING_PASS"},
+  {"text": "PNR 4XK2LM confirmed", "kind": "BOARDING_PASS"},
+  {"text": "Booking ID 88213  Screen 3  7:30 PM", "kind": "TICKET"},
+  {"text": "Your order has been shipped. Tracking number 1Z999", "kind": "DELIVERY"},
+  {"text": "Payment successful  Paid to Ravi  UPI ID ravi@okaxis", "kind": "QR_PAYMENT"},
+  {"text": "Subtotal 450.00  GST 81.00  Grand Total 531.00", "kind": "RECEIPT"},
+  {"text": "Look at this cute dog", "kind": "NONE"}
+ ],
+ "expired": [
+  {"kind": "OTP", "createdAt": 0, "now": 86400, "expired": true},
+  {"kind": "OTP", "createdAt": 0, "now": 86399, "expired": false},
+  {"kind": "RECEIPT", "createdAt": 0, "now": 7776000, "expired": true},
+  {"kind": "NONE", "createdAt": 0, "now": 999999999, "expired": false}
+ ]}

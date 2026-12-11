@@ -1,0 +1,7 @@
+{"description": "CloudPlans.saving(usedBytes, freedBytes, plans). null = plan unchanged. GB = 1e9 bytes.",
+ "cases": [
+  {"plans": "ICLOUD", "used": 60000000000, "freed": 15000000000, "expected": {"before": "iCloud+ 200 GB", "after": "iCloud+ 50 GB", "centsPerYear": 2400}},
+  {"plans": "ICLOUD", "used": 40000000000, "freed": 1000000000, "expected": null},
+  {"plans": "GOOGLE_ONE", "used": 110000000000, "freed": 20000000000, "expected": {"before": "Premium 2 TB", "after": "Basic 100 GB", "centsPerYear": 9600}},
+  {"plans": "ICLOUD", "used": 50000000000, "freed": 0, "expected": null}
+ ]}
