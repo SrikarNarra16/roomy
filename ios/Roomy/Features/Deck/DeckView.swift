@@ -85,6 +85,10 @@ struct DeckView: View {
         .sheet(item: $preview) { MediaPreview(id: $0.id) }
         .sheet(item: $done) { DoneView(freed: $0.bytes, count: $0.count) }
         .onAppear { if queue.isEmpty { queue = source.ids(in: model.result) } }
+        // Opened from a widget or Siri before the first scan finished: fill the deck once photos arrive.
+        .onChange(of: model.result.orderedIds.count) { _, _ in
+            if queue.isEmpty && index == 0 { queue = source.ids(in: model.result) }
+        }
     }
 
     // MARK: - Pieces

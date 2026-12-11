@@ -8,16 +8,77 @@
 
 /* Begin PBXBuildFile section */
 		5E0A1C0000000000000A0000 /* RoomyCore in Frameworks */ = {isa = PBXBuildFile; productRef = 5E0A1C0000000000000A0011 /* RoomyCore */; };
+		5E0A1C00000000000000B00C /* RoomyWidgetsExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 5E0A1C00000000000000B002 /* RoomyWidgetsExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		5E0A1C00000000000000B00D /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 5E0A1C0000000000000A0009 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 5E0A1C00000000000000B001;
+			remoteInfo = RoomyWidgetsExtension;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		5E0A1C00000000000000B00B /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				5E0A1C00000000000000B00C /* RoomyWidgetsExtension.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		5E0A1C0000000000000A0001 /* Roomy.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Roomy.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		5E0A1C00000000000000B002 /* RoomyWidgetsExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = RoomyWidgetsExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		5E0A1C00000000000000B010 /* Exceptions for "Roomy" folder in "Roomy" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+				Roomy.entitlements,
+			);
+			target = 5E0A1C0000000000000A0008 /* Roomy */;
+		};
+		5E0A1C00000000000000B00F /* Exceptions for "RoomyWidgets" folder in "RoomyWidgetsExtension" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+				RoomyWidgets.entitlements,
+			);
+			target = 5E0A1C00000000000000B001 /* RoomyWidgetsExtension */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		5E0A1C0000000000000A0002 /* Roomy */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				5E0A1C00000000000000B010 /* Exceptions for "Roomy" folder in "Roomy" target */,
+			);
 			path = Roomy;
+			sourceTree = "<group>";
+		};
+		5E0A1C00000000000000B003 /* RoomyWidgets */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				5E0A1C00000000000000B00F /* Exceptions for "RoomyWidgets" folder in "RoomyWidgetsExtension" target */,
+			);
+			path = RoomyWidgets;
+			sourceTree = "<group>";
+		};
+		5E0A1C00000000000000B004 /* Shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Shared;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -31,6 +92,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		5E0A1C00000000000000B006 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -38,6 +106,8 @@
 			isa = PBXGroup;
 			children = (
 				5E0A1C0000000000000A0002 /* Roomy */,
+				5E0A1C00000000000000B004 /* Shared */,
+				5E0A1C00000000000000B003 /* RoomyWidgets */,
 				5E0A1C0000000000000A0004 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -46,6 +116,7 @@
 			isa = PBXGroup;
 			children = (
 				5E0A1C0000000000000A0001 /* Roomy.app */,
+				5E0A1C00000000000000B002 /* RoomyWidgetsExtension.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -60,13 +131,16 @@
 				5E0A1C0000000000000A0006 /* Sources */,
 				5E0A1C0000000000000A0005 /* Frameworks */,
 				5E0A1C0000000000000A0007 /* Resources */,
+				5E0A1C00000000000000B00B /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				5E0A1C00000000000000B00E /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				5E0A1C0000000000000A0002 /* Roomy */,
+				5E0A1C00000000000000B004 /* Shared */,
 			);
 			name = Roomy;
 			packageProductDependencies = (
@@ -75,6 +149,29 @@
 			productName = Roomy;
 			productReference = 5E0A1C0000000000000A0001 /* Roomy.app */;
 			productType = "com.apple.product-type.application";
+		};
+		5E0A1C00000000000000B001 /* RoomyWidgetsExtension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5E0A1C00000000000000B008 /* Build configuration list for PBXNativeTarget "RoomyWidgetsExtension" */;
+			buildPhases = (
+				5E0A1C00000000000000B005 /* Sources */,
+				5E0A1C00000000000000B006 /* Frameworks */,
+				5E0A1C00000000000000B007 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				5E0A1C00000000000000B003 /* RoomyWidgets */,
+				5E0A1C00000000000000B004 /* Shared */,
+			);
+			name = RoomyWidgetsExtension;
+			packageProductDependencies = (
+			);
+			productName = RoomyWidgetsExtension;
+			productReference = 5E0A1C00000000000000B002 /* RoomyWidgetsExtension.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -87,6 +184,9 @@
 				LastUpgradeCheck = 1600;
 				TargetAttributes = {
 					5E0A1C0000000000000A0008 = {
+						CreatedOnToolsVersion = 16.0;
+					};
+					5E0A1C00000000000000B001 = {
 						CreatedOnToolsVersion = 16.0;
 					};
 				};
@@ -109,12 +209,20 @@
 			projectRoot = "";
 			targets = (
 				5E0A1C0000000000000A0008 /* Roomy */,
+				5E0A1C00000000000000B001 /* RoomyWidgetsExtension */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
 		5E0A1C0000000000000A0007 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5E0A1C00000000000000B007 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -131,7 +239,22 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		5E0A1C00000000000000B005 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		5E0A1C00000000000000B00E /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 5E0A1C00000000000000B001 /* RoomyWidgetsExtension */;
+			targetProxy = 5E0A1C00000000000000B00D /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		5E0A1C0000000000000A000E /* Debug */ = {
@@ -198,12 +321,15 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Roomy/Roomy.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Roomy/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Roomy;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Roomy saves the smaller copy when you compress a video or keep a Live Photo as a still.";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Roomy looks at your photos and videos on your iPhone to find look-alikes, blurry shots and old screenshots. Nothing is uploaded, and nothing is deleted unless you confirm it.";
@@ -233,12 +359,15 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Roomy/Roomy.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Roomy/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Roomy;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Roomy saves the smaller copy when you compress a video or keep a Live Photo as a still.";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Roomy looks at your photos and videos on your iPhone to find look-alikes, blurry shots and old screenshots. Nothing is uploaded, and nothing is deleted unless you confirm it.";
@@ -263,6 +392,62 @@
 			};
 			name = Release;
 		};
+		5E0A1C00000000000000B009 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = RoomyWidgets/RoomyWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = RoomyWidgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Roomy;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.srikarnarra.roomy.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		5E0A1C00000000000000B00A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = RoomyWidgets/RoomyWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = RoomyWidgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Roomy;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.srikarnarra.roomy.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -280,6 +465,15 @@
 			buildConfigurations = (
 				5E0A1C0000000000000A000C /* Debug */,
 				5E0A1C0000000000000A000D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		5E0A1C00000000000000B008 /* Build configuration list for PBXNativeTarget "RoomyWidgetsExtension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5E0A1C00000000000000B009 /* Debug */,
+				5E0A1C00000000000000B00A /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

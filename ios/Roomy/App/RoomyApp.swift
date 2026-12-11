@@ -10,6 +10,9 @@ struct RoomyApp: App {
             RootView()
                 .environment(model)
                 .tint(.roomyLink)
+                .onOpenURL { url in
+                    if let link = RoomyLink(url: url) { LinkRouter.shared.pending = link }
+                }
                 .onChange(of: scenePhase) { _, phase in
                     guard phase == .active else { return }
                     model.refreshAccess()

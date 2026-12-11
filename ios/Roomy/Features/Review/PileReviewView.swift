@@ -55,6 +55,7 @@ struct PileReviewView: View {
         } message: { Text(errorText ?? "") }
         .onAppear(perform: loadPage)
         .onChange(of: page) { _, _ in loadPage() }
+        .onChange(of: model.pile(kind)?.itemIds.count ?? 0) { old, _ in if old == 0 { loadPage() } }
     }
 
     private var grid: some View {

@@ -74,6 +74,7 @@ struct HomeView: View {
             .background(Color.roomyCanvas.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
             .onAppear { appeared = true }
+            .onChange(of: LinkRouter.shared.pending, initial: true) { _, link in open(link) }
             .navigationDestination(for: Route.self) { route in
                 switch route {
                 case .groups: GroupReviewView().zoomDestination(PileKind.similar, in: zoom)
@@ -117,6 +118,9 @@ struct HomeView: View {
                             RowDivider()
                             RowLink(systemImage: "gift", title: "Your \(String(year)) in photos",
                                     subtitle: "Your year, wrapped") { path.append(.wrapped) }
+                            RowDivider()
+                            RowLink(systemImage: "person.crop.square", title: "Selfies",
+                                    subtitle: selfieSubtitle) { path.append(.deck(.selfies)) }
                         }
                     }
                     .staggered(11, visible: $appeared)
@@ -142,6 +146,27 @@ struct HomeView: View {
     }
 
     private var year: Int { Calendar.current.component(.year, from: Date()) }
+
+    private var selfieSubtitle: String {
+        let n = model.result.selfieIds.count
+        return n == 0 ? "Swipe through your selfies" : "Swipe through \(n) \(n == 1 ? "selfie" : "selfies")"
+    }
+
+    /// Opens the screen a widget, Siri or a Shortcut asked for.
+    private func open(_ link: RoomyLink?) {
+        guard let link else { return }
+        LinkRouter.shared.pending = nil
+        showSettings = false
+        showPaywall = false
+        switch link {
+        case .home: path = []
+        case .onThisDay: path = [.deck(.onThisDay)]
+        case .selfies: path = [.deck(.selfies)]
+        case .pile(let slug):
+            guard let kind = PileKind(slug: slug) else { path = []; return }
+            path = [kind == .similar ? .groups : .pile(kind)]
+        }
+    }
 
     private var pilesGrid: some View {
         let columnCount = typeSize.isAccessibilitySize ? 1 : 2

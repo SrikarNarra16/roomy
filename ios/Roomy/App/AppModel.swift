@@ -2,6 +2,7 @@ import Foundation
 import Observation
 import Photos
 import SwiftUI
+import WidgetKit
 import RoomyCore
 
 /// App-wide state: permission, the latest scan, the free allowance, streaks and settings.
@@ -108,6 +109,7 @@ final class AppModel {
             self.isScanning = false
             self.scanFraction = 1
             self.lastScan = Date()
+            self.publishWidgets()
         }
     }
 
@@ -148,6 +150,7 @@ final class AppModel {
         totalFreed += freed
         defaults.set(Int(totalFreed), forKey: Keys.freed)
         bumpStreak()
+        publishWidgets()
     }
 
     /// Counts swipe-deck decisions for the daily streak.
@@ -166,6 +169,7 @@ final class AppModel {
         lastCleanDay = today
         defaults.set(streak, forKey: Keys.streak)
         defaults.set(today, forKey: Keys.lastClean)
+        publishWidgets()
     }
 
     /// The streak as shown: it lapses after a missed day.
@@ -232,6 +236,47 @@ final class AppModel {
         quota = next
         if let data = try? JSONEncoder().encode(next) { defaults.set(data, forKey: Keys.quota) }
         return true
+    }
+
+    // MARK: - Widgets
+
+    @ObservationIgnored private var lastSnapshot: WidgetSnapshot?
+    @ObservationIgnored private var memoryImageId: String?
+
+    /// Shares counts with the home screen widgets and refreshes them when something changed.
+    func publishWidgets() {
+        let piles = PileKind.allCases.map { kind -> WidgetSnapshot.PileStat in
+            let count = kind == .similar
+                ? result.groups.reduce(0) { $0 + $1.deleteIds.count }
+                : (result.piles[kind]?.itemIds.count ?? 0)
+            return .init(slug: kind.slug, title: kind.shortTitle, icon: kind.icon,
+                         count: count, bytes: result.piles[kind]?.reclaimableBytes ?? 0)
+        }
+        var snapshot = WidgetSnapshot(reclaimable: reclaimable, piles: piles, onThisDayCount: onThisDayCount,
+                                      onThisDayDay: Self.dayString(Date()), streak: currentStreak,
+                                      updated: lastSnapshot?.updated ?? Date())
+        guard snapshot != lastSnapshot else { return }
+        snapshot.updated = Date()
+        snapshot.save()
+        lastSnapshot = snapshot
+        Task { await writeMemoryImage() }
+    }
+
+    /// Saves one small picture from today's memories for the On This Day widget.
+    private func writeMemoryImage() async {
+        guard let url = WidgetSnapshot.memoryImageURL else { WidgetCenter.shared.reloadAllTimelines(); return }
+        let ids = onThisDayIds
+        let pick = ids.isEmpty ? nil : ids[ids.count / 2]
+        if pick != memoryImageId {
+            memoryImageId = pick
+            if let pick, let image = await Thumbnails.shared.image(for: pick, size: CGSize(width: 180, height: 180)),
+               let data = image.jpegData(compressionQuality: 0.8) {
+                try? data.write(to: url, options: .atomic)
+            } else {
+                try? FileManager.default.removeItem(at: url)
+            }
+        }
+        WidgetCenter.shared.reloadAllTimelines()
     }
 
     // MARK: - Derived

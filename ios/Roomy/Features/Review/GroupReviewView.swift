@@ -89,6 +89,7 @@ struct GroupReviewView: View {
         .sheet(isPresented: $showPaywall) { PaywallView() }
         .onAppear(perform: loadPage)
         .onChange(of: page) { _, _ in loadPage() }
+        .onChange(of: model.result.groups.count) { old, _ in if old == 0 { loadPage() } }
     }
 
     private func loadPage() {
