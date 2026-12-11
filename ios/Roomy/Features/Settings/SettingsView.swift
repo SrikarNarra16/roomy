@@ -1,0 +1,99 @@
+import StoreKit
+import SwiftUI
+import RoomyCore
+
+struct SettingsView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
+    @State private var showPaywall = false
+    @State private var showManage = false
+    @State private var confirmClearKeep = false
+
+    var body: some View {
+        @Bindable var model = model
+        NavigationStack {
+            Form {
+                Section {
+                    if model.isPro {
+                        Label("Roomy Pro is active", systemImage: "checkmark.seal.fill").foregroundStyle(Color.roomyMint)
+                        Button("Manage subscription") { showManage = true }
+                    } else {
+                        Button { showPaywall = true } label: {
+                            Label("Get Roomy Pro", systemImage: "sparkles")
+                        }
+                        LabeledContent("Free smart picks left today", value: "\(model.remaining(.smartGroup))")
+                        LabeledContent("Free compressions left today", value: "\(model.remaining(.compression))")
+                    }
+                    Button("Restore purchases") { Task { await model.store.restore() } }
+                }
+
+                Section {
+                    LabeledContent("Room made with Roomy", value: Format.bytes(model.totalFreed))
+                    LabeledContent("Photo library", value: Format.bytes(max(model.result.libraryBytes, 0)))
+                    LabeledContent("Current streak", value: "\(model.currentStreak) days")
+                }
+
+                Section {
+                    Picker("Cloud storage", selection: $model.cloudProvider) {
+                        Text("iCloud").tag("iCloud")
+                        Text("Google One").tag("Google")
+                    }
+                    let plan = CloudPlans.planFor(usedBytes: max(model.result.libraryBytes, 0), plans: model.cloudPlans)
+                    LabeledContent("Your photos need", value: plan.name)
+                    if let saving = CloudPlans.saving(usedBytes: max(model.result.libraryBytes, 0),
+                                                      freedBytes: model.reclaimable, plans: model.cloudPlans) {
+                        Text("If you clear what Roomy found, your photos would fit in \(saving.after.name) instead of \(saving.before.name).")
+                            .font(.footnote).foregroundStyle(Color.roomyMuted)
+                    }
+                } header: { Text("Cloud bill check") } footer: {
+                    Text("Based on the size of your photo library on this iPhone. Other files in your cloud aren't counted.")
+                }
+
+                Section {
+                    Toggle("Haptics", isOn: $model.hapticsOn)
+                    LabeledContent("Kept forever", value: "\(model.keepForever.count)")
+                    if !model.keepForever.isEmpty {
+                        Button("Let Roomy suggest them again", role: .destructive) { confirmClearKeep = true }
+                    }
+                    Button("Scan again") { model.scan(force: true) }
+                } header: { Text("Roomy") } footer: {
+                    Text("Favourites, hidden photos and anything you keep forever are never suggested.")
+                }
+
+                Section {
+                    Label("Everything happens on your iPhone. Roomy has no accounts and no servers, and collects no data.",
+                          systemImage: "lock.shield")
+                        .font(.subheadline)
+                    Button("Privacy policy") { openURL(AppLinks.privacy) }
+                    Button("Terms of use") { openURL(AppLinks.terms) }
+                    Button("Help and feedback") { openURL(AppLinks.support) }
+                } header: { Text("Privacy") }
+
+                Section {
+                    HStack {
+                        RoomyMark().frame(width: 22)
+                        Text("Roomy \(Bundle.main.appVersion)").foregroundStyle(Color.roomyMuted)
+                    }
+                }
+            }
+            .navigationTitle("Settings")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() } } }
+            .sheet(isPresented: $showPaywall) { PaywallView() }
+            .manageSubscriptionsSheet(isPresented: $showManage)
+            .confirmationDialog("Roomy will start suggesting these \(model.keepForever.count) items again.",
+                                isPresented: $confirmClearKeep, titleVisibility: .visible) {
+                Button("Suggest them again", role: .destructive) { model.clearKeepForever() }
+            }
+        }
+    }
+}
+
+extension Bundle {
+    var appVersion: String {
+        let v = infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
+        let b = infoDictionary?["CFBundleVersion"] as? String ?? "1"
+        return "\(v) (\(b))"
+    }
+}

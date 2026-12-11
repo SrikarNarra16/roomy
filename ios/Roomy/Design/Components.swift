@@ -9,6 +9,7 @@ struct PrimaryButton: View {
     var foreground: Color = .roomyOnMint
     let action: () -> Void
     @State private var taps = 0
+    @AppStorage("haptics") private var hapticsOn = true
 
     var body: some View {
         Button { taps += 1; action() } label: {
@@ -19,7 +20,7 @@ struct PrimaryButton: View {
                 .background(tint, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         }
         .buttonStyle(PressableStyle())
-        .sensoryFeedback(.impact(weight: .light), trigger: taps)
+        .sensoryFeedback(.impact(weight: .light), trigger: taps) { _, _ in hapticsOn }
     }
 }
 

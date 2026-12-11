@@ -1,0 +1,247 @@
+import Foundation
+import Observation
+import Photos
+import SwiftUI
+import RoomyCore
+
+/// App-wide state: permission, the latest scan, the free allowance, streaks and settings.
+@MainActor
+@Observable
+final class AppModel {
+    enum Access { case unknown, full, limited, denied }
+
+    // Permission and scan
+    private(set) var access: Access = .unknown
+    private(set) var result = ScanResult()
+    private(set) var isScanning = false
+    private(set) var scanFraction = 0.0
+    private(set) var scanStage: ScanProgress.Stage = .reading
+    private(set) var lastScan: Date?
+    private(set) var storage = DeviceStorage.current()
+
+    // Progress the person has made
+    private(set) var totalFreed: Int64
+    private(set) var streak: Int
+    private(set) var reviewedToday: Int
+
+    // Settings
+    var hasOnboarded: Bool { didSet { defaults.set(hasOnboarded, forKey: Keys.onboarded) } }
+    var hapticsOn: Bool { didSet { defaults.set(hapticsOn, forKey: Keys.haptics) } }
+    var cloudProvider: String { didSet { defaults.set(cloudProvider, forKey: Keys.cloud) } }
+    private(set) var keepForever: Set<String>
+
+    let store = Store()
+
+    @ObservationIgnored private var quota: QuotaState
+    @ObservationIgnored private var lastCleanDay: String
+    @ObservationIgnored private var scanTask: Task<Void, Never>?
+    @ObservationIgnored private let cache = AnalysisCache()
+    @ObservationIgnored private let defaults = UserDefaults.standard
+
+    private enum Keys {
+        static let onboarded = "onboarded", haptics = "haptics", cloud = "cloudProvider", keep = "keepForever"
+        static let quota = "quota", freed = "totalFreed", streak = "streak", lastClean = "lastCleanDay"
+        static let reviewed = "reviewedToday", reviewedDay = "reviewedDay"
+    }
+
+    init() {
+        hasOnboarded = defaults.bool(forKey: Keys.onboarded)
+        hapticsOn = defaults.object(forKey: Keys.haptics) as? Bool ?? true
+        cloudProvider = defaults.string(forKey: Keys.cloud) ?? "iCloud"
+        keepForever = Set(defaults.stringArray(forKey: Keys.keep) ?? [])
+        totalFreed = Int64(defaults.integer(forKey: Keys.freed))
+        streak = defaults.integer(forKey: Keys.streak)
+        lastCleanDay = defaults.string(forKey: Keys.lastClean) ?? ""
+        let today = Self.dayString(Date())
+        reviewedToday = defaults.string(forKey: Keys.reviewedDay) == today ? defaults.integer(forKey: Keys.reviewed) : 0
+        if let data = defaults.data(forKey: Keys.quota), let q = try? JSONDecoder().decode(QuotaState.self, from: data) {
+            quota = q
+        } else {
+            quota = QuotaState(day: today)
+        }
+        refreshAccess()
+    }
+
+    // MARK: - Permission
+
+    func refreshAccess() {
+        access = switch PhotoLibrary.status {
+        case .authorized: .full
+        case .limited: .limited
+        case .denied, .restricted: .denied
+        default: .unknown
+        }
+    }
+
+    func requestAccess() async {
+        _ = await PhotoLibrary.requestAccess()
+        refreshAccess()
+        if access == .full || access == .limited { scan() }
+    }
+
+    // MARK: - Scanning
+
+    /// Starts a scan unless one is running. Results stream in as they're found.
+    func scan(force: Bool = false) {
+        guard access == .full || access == .limited, !isScanning else { return }
+        if !force, let lastScan, Date().timeIntervalSince(lastScan) < 300 { return }
+        isScanning = true
+        scanFraction = 0
+        storage = DeviceStorage.current()
+        let engine = ScanEngine(cache: cache, keepForever: keepForever)
+        scanTask = Task.detached(priority: .utility) { [weak self] in
+            let final = await engine.run { progress in
+                Task { @MainActor in self?.apply(progress) }
+            }
+            await MainActor.run {
+                guard let self else { return }
+                self.result = final
+                self.isScanning = false
+                self.scanFraction = 1
+                self.lastScan = Date()
+            }
+        }
+    }
+
+    private func apply(_ progress: ScanProgress) {
+        guard isScanning else { return }
+        scanStage = progress.stage
+        scanFraction = max(scanFraction, progress.fraction)
+        if let partial = progress.partial { result = partial }
+    }
+
+    func clearCache() async {
+        await cache.clear()
+        scan(force: true)
+    }
+
+    // MARK: - Deleting
+
+    /// Deletes through the system dialog. Returns the bytes freed, or nil if the person cancelled.
+    @discardableResult
+    func delete(_ ids: [String]) async -> Int64? {
+        let unique = Array(Set(ids))
+        guard !unique.isEmpty else { return 0 }
+        guard await PhotoLibrary.delete(ids: unique) else { return nil }
+        let bytes = unique.reduce(Int64(0)) { $0 + (result.items[$1]?.bytes ?? 0) }
+        recordCleanup(freed: bytes, removed: Set(unique))
+        return bytes
+    }
+
+    /// Records space saved by compression or Live Photo conversion (originals already deleted by MediaTools).
+    func recordReplacement(removed: [String], saved: Int64) {
+        recordCleanup(freed: saved, removed: Set(removed))
+        scan(force: true)
+    }
+
+    private func recordCleanup(freed: Int64, removed: Set<String>) {
+        result.remove(removed)
+        storage = DeviceStorage.current()
+        totalFreed += freed
+        defaults.set(Int(totalFreed), forKey: Keys.freed)
+        bumpStreak()
+    }
+
+    /// Counts swipe-deck decisions for the daily streak.
+    func noteReviewed(_ count: Int = 1) {
+        reviewedToday += count
+        defaults.set(reviewedToday, forKey: Keys.reviewed)
+        defaults.set(Self.dayString(Date()), forKey: Keys.reviewedDay)
+        if reviewedToday >= 10 { bumpStreak() }
+    }
+
+    private func bumpStreak() {
+        let today = Self.dayString(Date())
+        guard lastCleanDay != today else { return }
+        let yesterday = Self.dayString(Date().addingTimeInterval(-86_400))
+        streak = lastCleanDay == yesterday ? streak + 1 : 1
+        lastCleanDay = today
+        defaults.set(streak, forKey: Keys.streak)
+        defaults.set(today, forKey: Keys.lastClean)
+    }
+
+    /// The streak as shown: it lapses after a missed day.
+    var currentStreak: Int {
+        let today = Self.dayString(Date()), yesterday = Self.dayString(Date().addingTimeInterval(-86_400))
+        return (lastCleanDay == today || lastCleanDay == yesterday) ? streak : 0
+    }
+
+    // MARK: - Keep forever and favourites
+
+    func toggleKeepForever(_ id: String) {
+        if keepForever.contains(id) { keepForever.remove(id) } else { keepForever.insert(id) }
+        defaults.set(Array(keepForever), forKey: Keys.keep)
+        if var item = result.items[id] {
+            item.keepForever = keepForever.contains(id)
+            result.items[id] = item
+        }
+        if keepForever.contains(id) { removeFromSuggestions(id) }
+    }
+
+    func clearKeepForever() {
+        keepForever = []
+        defaults.set([String](), forKey: Keys.keep)
+        scan(force: true)
+    }
+
+    private func removeFromSuggestions(_ id: String) {
+        for (kind, pile) in result.piles where pile.itemIds.contains(id) {
+            var p = pile
+            p.itemIds.removeAll { $0 == id }
+            let bytes = result.items[id]?.bytes ?? 0
+            p.reclaimableBytes = max(p.reclaimableBytes - (kind == .largeVideos ? bytes / 2 : bytes), 0)
+            result.piles[kind] = p
+        }
+        result.groups = result.groups.compactMap { g in
+            guard g.deleteIds.contains(id) else { return g }
+            let deletes = g.deleteIds.filter { $0 != id }
+            guard !deletes.isEmpty else { return nil }
+            return SimilarGroup(id: g.id, kind: g.kind, ids: g.ids, keepId: g.keepId, deleteIds: deletes,
+                                reclaimableBytes: g.reclaimableBytes - (result.items[id]?.bytes ?? 0))
+        }
+    }
+
+    func favorite(_ id: String) async {
+        await PhotoLibrary.setFavorite(id, true)
+        if var item = result.items[id] { item.isFavorite = true; result.items[id] = item }
+        removeFromSuggestions(id)
+    }
+
+    // MARK: - Free allowance
+
+    var isPro: Bool { store.isPro }
+
+    func remaining(_ feature: Quota.Feature) -> Int {
+        Quota.remaining(quota, today: Self.dayString(Date()), feature: feature, isPro: isPro)
+    }
+
+    /// Uses up part of today's free allowance. Returns false when there isn't enough left.
+    func consume(_ feature: Quota.Feature, count: Int = 1) -> Bool {
+        guard count > 0 else { return true }
+        guard let next = Quota.consume(quota, today: Self.dayString(Date()), feature: feature, count: count, isPro: isPro) else {
+            return false
+        }
+        quota = next
+        if let data = try? JSONEncoder().encode(next) { defaults.set(data, forKey: Keys.quota) }
+        return true
+    }
+
+    // MARK: - Derived
+
+    var reclaimable: Int64 { result.reclaimableBytes }
+
+    func pile(_ kind: PileKind) -> Pile? { result.piles[kind] }
+
+    func bytes(of ids: some Sequence<String>) -> Int64 { ids.reduce(0) { $0 + (result.items[$1]?.bytes ?? 0) } }
+
+    var cloudPlans: [CloudPlan] { cloudProvider == "Google" ? CloudPlans.googleOne : CloudPlans.iCloud }
+
+    static func dayString(_ date: Date) -> String {
+        let f = DateFormatter()
+        f.calendar = Calendar(identifier: .gregorian)
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = .current
+        f.dateFormat = "yyyy-MM-dd"
+        return f.string(from: date)
+    }
+}

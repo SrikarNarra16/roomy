@@ -1,0 +1,59 @@
+import SwiftUI
+
+@main
+struct RoomyApp: App {
+    @State private var model = AppModel()
+    @Environment(\.scenePhase) private var scenePhase
+
+    var body: some Scene {
+        WindowGroup {
+            RootView()
+                .environment(model)
+                .tint(.roomyMint)
+                .onChange(of: scenePhase) { _, phase in
+                    guard phase == .active else { return }
+                    model.refreshAccess()
+                    if model.hasOnboarded { model.scan() }
+                }
+        }
+    }
+}
+
+struct RootView: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Group {
+            if !model.hasOnboarded {
+                OnboardingView()
+            } else if model.access == .denied {
+                AccessDeniedView()
+            } else {
+                HomeView()
+            }
+        }
+        .animation(.roomySpring, value: model.hasOnboarded)
+        .background(Color.roomyCanvas.ignoresSafeArea())
+    }
+}
+
+/// Shown when photo access is off. Roomy can't do anything without it, so explain and link to Settings.
+struct AccessDeniedView: View {
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        VStack(spacing: Spacing.l) {
+            Spacer()
+            RoomyMark().frame(width: 88)
+            Text("Roomy needs your photos to help")
+                .font(.roomyTitle2).multilineTextAlignment(.center)
+            Text("Photo access is turned off. Everything Roomy does happens on your iPhone, and nothing is deleted unless you confirm it.")
+                .foregroundStyle(Color.roomyMuted).multilineTextAlignment(.center)
+            Spacer()
+            PrimaryButton(title: "Open Settings", systemImage: "gear") {
+                if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+            }
+        }
+        .padding(Spacing.l)
+    }
+}

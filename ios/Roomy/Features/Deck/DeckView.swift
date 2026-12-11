@@ -1,0 +1,335 @@
+import SwiftUI
+import RoomyCore
+
+enum DeckSource: Hashable {
+    case onThisDay
+    case month(year: Int, month: Int)
+    case year(Int)
+    case selfies
+
+    var title: String {
+        switch self {
+        case .onThisDay: "On this day"
+        case .month(let y, let m):
+            DateFormatter().monthSymbols[m - 1] + " " + String(y)
+        case .year(let y): String(y)
+        case .selfies: "Selfies"
+        }
+    }
+
+    /// Items for this deck, oldest first so it reads like a story.
+    func ids(in result: ScanResult, calendar: Calendar = .current) -> [String] {
+        let today = calendar.dateComponents([.month, .day, .year], from: Date())
+        let picked = result.orderedIds.filter { id in
+            guard let m = result.items[id], !m.isProtected else { return false }
+            let c = calendar.dateComponents([.year, .month, .day], from: Date(timeIntervalSince1970: TimeInterval(m.createdAt)))
+            switch self {
+            case .onThisDay: return c.month == today.month && c.day == today.day && c.year != today.year
+            case .month(let y, let mo): return c.year == y && c.month == mo
+            case .year(let y): return c.year == y
+            case .selfies: return result.selfieIds.contains(id)
+            }
+        }
+        return picked.reversed()
+    }
+}
+
+/// The swipe deck: left to delete, right to keep, up to favourite. Nothing is deleted until the review step.
+struct DeckView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let source: DeckSource
+
+    private enum Decision { case delete, keep, favorite }
+
+    @State private var queue: [String] = []
+    @State private var index = 0
+    @State private var marked: [String] = []
+    @State private var history: [(id: String, decision: Decision)] = []
+    @State private var drag: CGSize = .zero
+    @State private var showReview = false
+    @State private var preview: PreviewID?
+    @State private var done: FreedSummary?
+    @State private var lastDecision = 0
+    @AppStorage("haptics") private var hapticsOn = true
+
+    var body: some View {
+        VStack(spacing: Spacing.m) {
+            header
+            ZStack {
+                if index >= queue.count {
+                    finished
+                } else {
+                    ForEach(Array(Array(queue.enumerated()).filter { $0.offset >= index && $0.offset < index + 3 }.reversed()), id: \.element) { pair in
+                        card(pair.element, depth: pair.offset - index)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            controls
+        }
+        .padding(Spacing.m)
+        .background(Color.roomyCanvas.ignoresSafeArea())
+        .navigationTitle(source.title)
+        .navigationBarTitleDisplayMode(.inline)
+        .safeAreaInset(edge: .bottom) {
+            if !marked.isEmpty {
+                PrimaryButton(title: "Review \(marked.count) · \(Format.bytes(model.bytes(of: marked)))",
+                              systemImage: "trash", tint: .roomyCoral, foreground: .white) { showReview = true }
+                    .padding(.horizontal, Spacing.m).padding(.bottom, Spacing.s)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .animation(.roomySpring, value: marked.count)
+        .sensoryFeedback(.impact(weight: .medium), trigger: lastDecision) { _, _ in hapticsOn }
+        .sheet(isPresented: $showReview) {
+            MarkedReview(ids: $marked) { freed, count in done = FreedSummary(bytes: freed, count: count) }
+        }
+        .sheet(item: $preview) { MediaPreview(id: $0.id) }
+        .sheet(item: $done) { DoneView(freed: $0.bytes, count: $0.count) }
+        .onAppear { if queue.isEmpty { queue = source.ids(in: model.result) } }
+    }
+
+    // MARK: - Pieces
+
+    private var header: some View {
+        HStack {
+            Text(queue.isEmpty ? "" : "\(min(index + 1, queue.count)) of \(queue.count)")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(Color.roomyMuted).monospacedDigit()
+            Spacer()
+            if let id = queue[safe: index], let item = model.result.items[id] {
+                Text(Date(timeIntervalSince1970: TimeInterval(item.createdAt)).formatted(date: .abbreviated, time: .omitted))
+                    .font(.subheadline).foregroundStyle(Color.roomyMuted)
+            }
+        }
+    }
+
+    private func card(_ id: String, depth: Int) -> some View {
+        let isTop = depth == 0
+        let offset = isTop ? drag : .zero
+        return ZStack(alignment: .topLeading) {
+            AssetImage(id: id)
+                .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).stroke(Color.roomyLine, lineWidth: 0.5))
+                .shadow(color: .black.opacity(0.12), radius: 18, y: 8)
+            if isTop {
+                stamp("Delete", .roomyCoral, opacity: Double(-drag.width / 120), angle: 12).padding(24)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                stamp("Keep", .roomyMint, opacity: Double(drag.width / 120), angle: -12).padding(24)
+                stamp("Favourite", .roomySun, opacity: Double(-drag.height / 120), angle: 0).padding(.top, 24)
+                    .frame(maxWidth: .infinity)
+            }
+            if model.result.items[id]?.kind == .video {
+                Image(systemName: "play.circle.fill").font(.system(size: 54)).foregroundStyle(.white.opacity(0.9))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .scaleEffect(1 - CGFloat(depth) * 0.05)
+        .offset(x: offset.width, y: offset.height + CGFloat(depth) * 14)
+        .rotationEffect(.degrees(reduceMotion ? 0 : Double(offset.width / 22)))
+        .allowsHitTesting(isTop)
+        .gesture(dragGesture)
+        .onTapGesture { preview = PreviewID(id: id) }
+        .accessibilityElement()
+        .accessibilityLabel(accessibilityLabel(id))
+        .accessibilityHint("Swipe left to mark for deletion, right to keep, up to favourite")
+        .accessibilityActions {
+            Button("Delete") { decide(.delete) }
+            Button("Keep") { decide(.keep) }
+            Button("Favourite") { decide(.favorite) }
+        }
+    }
+
+    private func stamp(_ text: String, _ color: Color, opacity: Double, angle: Double) -> some View {
+        Text(text.uppercased())
+            .font(.system(.title2, design: .rounded).weight(.heavy))
+            .foregroundStyle(color)
+            .padding(.horizontal, 12).padding(.vertical, 6)
+            .overlay(RoundedRectangle(cornerRadius: 10).stroke(color, lineWidth: 3))
+            .rotationEffect(.degrees(angle))
+            .opacity(max(0, min(1, opacity)))
+    }
+
+    private var dragGesture: some Gesture {
+        DragGesture()
+            .onChanged { drag = $0.translation }
+            .onEnded { value in
+                let t = value.translation, v = value.predictedEndTranslation
+                if t.width < -110 || v.width < -280 { decide(.delete) }
+                else if t.width > 110 || v.width > 280 { decide(.keep) }
+                else if t.height < -130 || v.height < -320 { decide(.favorite) }
+                else { withAnimation(.roomySpring) { drag = .zero } }
+            }
+    }
+
+    private var controls: some View {
+        HStack(spacing: Spacing.l) {
+            RoundButton(icon: "arrow.uturn.backward", tint: .roomyMuted, size: 48, label: "Undo") { undo() }
+                .disabled(history.isEmpty)
+            RoundButton(icon: "xmark", tint: .roomyCoral, size: 64, label: "Delete") { decide(.delete) }
+            RoundButton(icon: "heart.fill", tint: .roomySun, size: 52, label: "Favourite") { decide(.favorite) }
+            RoundButton(icon: "checkmark", tint: .roomyMint, size: 64, label: "Keep") { decide(.keep) }
+        }
+        .disabled(index >= queue.count)
+        .opacity(index >= queue.count ? 0.4 : 1)
+    }
+
+    private var finished: some View {
+        VStack(spacing: Spacing.m) {
+            Image(systemName: queue.isEmpty ? "photo.on.rectangle.angled" : "checkmark.seal.fill")
+                .font(.system(size: 56)).foregroundStyle(Color.roomyMint)
+            Text(queue.isEmpty ? "Nothing here yet" : "That's the whole deck")
+                .font(.roomyTitle2)
+            Text(queue.isEmpty
+                 ? (source == .onThisDay ? "No photos from this day in past years. Try the Time Machine." : "No photos to show here.")
+                 : (marked.isEmpty ? "You kept everything. Nice." : "Review what you marked to make the room."))
+                .foregroundStyle(Color.roomyMuted).multilineTextAlignment(.center)
+        }
+        .padding()
+    }
+
+    // MARK: - Logic
+
+    private func decide(_ decision: Decision) {
+        guard let id = queue[safe: index] else { return }
+        let fly: CGSize = switch decision {
+        case .delete: CGSize(width: -600, height: drag.height)
+        case .keep: CGSize(width: 600, height: drag.height)
+        case .favorite: CGSize(width: 0, height: -900)
+        }
+        withAnimation(.easeOut(duration: reduceMotion ? 0.01 : 0.22)) { drag = fly }
+        history.append((id, decision))
+        if decision == .delete { marked.append(id) }
+        if decision == .favorite { Task { await model.favorite(id) } }
+        lastDecision += 1
+        model.noteReviewed()
+        DispatchQueue.main.asyncAfter(deadline: .now() + (reduceMotion ? 0.02 : 0.2)) {
+            index += 1
+            drag = .zero
+        }
+    }
+
+    private func undo() {
+        guard let last = history.popLast() else { return }
+        if last.decision == .delete { marked.removeAll { $0 == last.id } }
+        withAnimation(.roomySpring) { index = max(0, index - 1) }
+    }
+
+    private func accessibilityLabel(_ id: String) -> String {
+        guard let item = model.result.items[id] else { return "Photo" }
+        let date = Date(timeIntervalSince1970: TimeInterval(item.createdAt)).formatted(date: .long, time: .omitted)
+        return "\(item.kind == .video ? "Video" : "Photo") from \(date), \(Format.bytes(item.bytes))"
+    }
+}
+
+/// The grid of everything marked in the deck, with one confirm.
+private struct MarkedReview: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @Binding var ids: [String]
+    let onDeleted: (Int64, Int) -> Void
+    @State private var selected: Set<String> = []
+    @State private var busy = false
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
+                    ForEach(ids, id: \.self) { id in
+                        SelectableThumb(id: id, selected: selected.contains(id), onTap: {
+                            if selected.contains(id) { selected.remove(id) } else { selected.insert(id) }
+                        }, onPreview: {})
+                    }
+                }
+                .padding(Spacing.m)
+            }
+            .navigationTitle("Marked to delete")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .topBarLeading) { Button("Back") { dismiss() } } }
+            .safeAreaInset(edge: .bottom) {
+                ConfirmBar(count: selected.count, bytes: model.bytes(of: selected), busy: busy) {
+                    Task {
+                        busy = true
+                        let chosen = Array(selected)
+                        if let freed = await model.delete(chosen) {
+                            ids.removeAll { selected.contains($0) }
+                            dismiss()
+                            onDeleted(freed, chosen.count)
+                        }
+                        busy = false
+                    }
+                }
+            }
+        }
+        .onAppear { selected = Set(ids) }
+    }
+}
+
+struct RoundButton: View {
+    let icon: String
+    let tint: Color
+    var size: CGFloat = 60
+    let label: String
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .font(.system(size: size * 0.38, weight: .bold))
+                .foregroundStyle(tint)
+                .frame(width: size, height: size)
+                .background(Color.roomySurface, in: Circle())
+                .overlay(Circle().stroke(Color.roomyLine, lineWidth: 0.5))
+                .shadow(color: .black.opacity(0.08), radius: 8, y: 4)
+        }
+        .buttonStyle(PressableStyle())
+        .accessibilityLabel(label)
+    }
+}
+
+/// Pick a month or year for the Time Machine deck.
+struct MonthPickerView: View {
+    @Environment(AppModel.self) private var model
+    let onPick: (DeckSource) -> Void
+
+    private struct MonthRow: Identifiable, Hashable { let year: Int; let month: Int; let count: Int; var id: String { "\(year)-\(month)" } }
+
+    private var rows: [Int: [MonthRow]] {
+        let cal = Calendar.current
+        var counts: [String: (Int, Int, Int)] = [:]
+        for id in model.result.orderedIds {
+            guard let m = model.result.items[id] else { continue }
+            let c = cal.dateComponents([.year, .month], from: Date(timeIntervalSince1970: TimeInterval(m.createdAt)))
+            guard let y = c.year, let mo = c.month else { continue }
+            let key = "\(y)-\(mo)"
+            counts[key] = (y, mo, (counts[key]?.2 ?? 0) + 1)
+        }
+        let all = counts.values.map { MonthRow(year: $0.0, month: $0.1, count: $0.2) }
+        return Dictionary(grouping: all, by: \.year).mapValues { $0.sorted { $0.month > $1.month } }
+    }
+
+    var body: some View {
+        let data = rows
+        List {
+            Button { onPick(.selfies) } label: { Label("Selfies", systemImage: "person.crop.square") }
+            ForEach(data.keys.sorted(by: >), id: \.self) { year in
+                Section {
+                    Button("All of \(String(year))") { onPick(.year(year)) }.fontWeight(.semibold)
+                    ForEach(data[year] ?? []) { row in
+                        Button { onPick(.month(year: row.year, month: row.month)) } label: {
+                            HStack {
+                                Text(DateFormatter().monthSymbols[row.month - 1]).foregroundStyle(Color.roomyInk)
+                                Spacer()
+                                Text("\(row.count)").foregroundStyle(Color.roomyMuted).monospacedDigit()
+                            }
+                        }
+                    }
+                } header: { Text(String(year)) }
+            }
+        }
+        .navigationTitle("Time Machine")
+    }
+}
+
+extension Array {
+    subscript(safe i: Int) -> Element? { indices.contains(i) ? self[i] : nil }
+}

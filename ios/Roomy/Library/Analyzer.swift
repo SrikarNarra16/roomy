@@ -1,0 +1,88 @@
+import CoreGraphics
+import Photos
+import UIKit
+import Vision
+import RoomyCore
+
+/// On-device image analysis with Apple's Vision framework. Nothing here touches the network.
+enum Analyzer {
+    /// A small, local copy of the image. iCloud-only originals are skipped rather than downloaded.
+    static func loadImage(_ asset: PHAsset, maxSide: CGFloat) -> CGImage? {
+        let options = PHImageRequestOptions()
+        options.isSynchronous = true
+        options.deliveryMode = .highQualityFormat
+        options.resizeMode = .fast
+        options.isNetworkAccessAllowed = false
+        var out: CGImage?
+        PHImageManager.default().requestImage(for: asset, targetSize: CGSize(width: maxSide, height: maxSide),
+                                              contentMode: .aspectFit, options: options) { image, _ in
+            out = image?.cgImage
+        }
+        return out
+    }
+
+    /// 8-bit grayscale copy with the long edge at most `maxSide` pixels.
+    static func gray(_ image: CGImage, maxSide: Int = 512) -> (pixels: [Int], width: Int, height: Int)? {
+        let scale = min(1.0, Double(maxSide) / Double(max(image.width, image.height, 1)))
+        let w = max(Int(Double(image.width) * scale), 3)
+        let h = max(Int(Double(image.height) * scale), 3)
+        var buffer = [UInt8](repeating: 0, count: w * h)
+        let drawn = buffer.withUnsafeMutableBytes { ptr -> Bool in
+            guard let ctx = CGContext(data: ptr.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w,
+                                      space: CGColorSpaceCreateDeviceGray(),
+                                      bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return false }
+            ctx.interpolationQuality = .medium
+            ctx.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+            return true
+        }
+        guard drawn else { return nil }
+        return (buffer.map(Int.init), w, h)
+    }
+
+    /// Sharpness, brightness and, when asked, a feature print, face quality and screenshot text.
+    /// Synchronous so it can run inside an autorelease pool; returns the image for the async aesthetics pass.
+    static func basic(_ asset: PHAsset, wantFeature: Bool, wantFaces: Bool, isScreenshot: Bool) -> (Analysis, CGImage)? {
+        autoreleasepool {
+            guard let image = loadImage(asset, maxSide: isScreenshot ? 1200 : 512),
+                  let g = gray(image) else { return nil }
+            let sharpness = Blur.laplacianVariance(g.pixels, width: g.width, height: g.height)
+            let brightness = Double(g.pixels.reduce(0, +)) / Double(g.pixels.count) / 255
+            var analysis = Analysis(sharpness: sharpness, brightness: brightness)
+
+            var requests: [VNRequest] = []
+            let featureRequest = VNGenerateImageFeaturePrintRequest()
+            let faceRequest = VNDetectFaceCaptureQualityRequest()
+            let textRequest = VNRecognizeTextRequest()
+            textRequest.recognitionLevel = .fast
+            textRequest.usesLanguageCorrection = false
+            if wantFeature { requests.append(featureRequest) }
+            if wantFaces { requests.append(faceRequest) }
+            if isScreenshot { requests.append(textRequest) }
+            if !requests.isEmpty {
+                try? VNImageRequestHandler(cgImage: image, options: [:]).perform(requests)
+            }
+            if wantFeature, let obs = featureRequest.results?.first, obs.elementType == .float {
+                analysis.feature = obs.data
+            }
+            if wantFaces {
+                let q = (faceRequest.results ?? []).compactMap(\.faceCaptureQuality).map(Double.init)
+                analysis.faceQuality = q.min()
+            }
+            if isScreenshot {
+                let text = (textRequest.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: " ")
+                analysis.screenshotKind = ScreenshotRules.classify(text).rawValue
+            }
+            return (analysis, image)
+        }
+    }
+
+    /// Apple's on-device aesthetics model (iOS 18+). Returns a 0...1 score and whether it's a "utility" image.
+    static func aesthetics(_ image: CGImage) async -> (score: Double, isUtility: Bool)? {
+        if #available(iOS 18.0, *) {
+            let request = CalculateImageAestheticsScoresRequest()
+            guard let obs = try? await request.perform(on: image) else { return nil }
+            return ((Double(obs.overallScore) + 1) / 2, obs.isUtility)
+        }
+        return nil
+    }
+}

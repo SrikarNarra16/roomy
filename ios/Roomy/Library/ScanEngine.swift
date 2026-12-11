@@ -1,0 +1,279 @@
+import Foundation
+import Photos
+import RoomyCore
+
+/// A set of look-alikes (photos, videos or a burst) with the shot Roomy suggests keeping.
+struct SimilarGroup: Identifiable, Hashable, Sendable {
+    enum Kind: Sendable { case photos, videos, burst }
+    let id: String
+    let kind: Kind
+    /// Every item in the group, best first.
+    let ids: [String]
+    let keepId: String
+    let deleteIds: [String]
+    let reclaimableBytes: Int64
+}
+
+/// Everything a scan found. Only ids and numbers; images are loaded on demand.
+struct ScanResult: Sendable {
+    var items: [String: MediaItem] = [:]
+    /// Library order, newest first (burst frames that Photos hides are not in here).
+    var orderedIds: [String] = []
+    var groups: [SimilarGroup] = []
+    var piles: [PileKind: Pile] = [:]
+    var screenshotKinds: [String: ScreenshotRules.Kind] = [:]
+    var libraryBytes: Int64 = 0
+    var selfieIds: Set<String> = []
+
+    var reclaimableBytes: Int64 { Piles.total(PileKind.allCases.compactMap { piles[$0] }) }
+
+    /// Removes deleted or replaced items everywhere, so the UI updates without a rescan.
+    mutating func remove(_ ids: Set<String>) {
+        guard !ids.isEmpty else { return }
+        let inLibrary = Set(orderedIds)
+        for id in ids {
+            if let item = items[id], inLibrary.contains(id) { libraryBytes -= item.bytes }
+        }
+        orderedIds.removeAll { ids.contains($0) }
+        selfieIds.subtract(ids)
+        groups = groups.compactMap { g in
+            let keep = g.ids.filter { !ids.contains($0) }
+            guard keep.count >= 2, !ids.contains(g.keepId) else { return nil }
+            let deletes = g.deleteIds.filter { !ids.contains($0) }
+            guard !deletes.isEmpty else { return nil }
+            return SimilarGroup(id: g.id, kind: g.kind, ids: keep, keepId: g.keepId, deleteIds: deletes,
+                                reclaimableBytes: deletes.reduce(0) { $0 + (items[$1]?.bytes ?? 0) })
+        }
+        for (kind, pile) in piles {
+            let left = pile.itemIds.filter { !ids.contains($0) }
+            let ratio: Double = kind == .largeVideos ? Piles.compressionSavingRatio : 1
+            let bytes: Int64 = left.reduce(0) { sum, id in
+                guard let m = items[id] else { return sum }
+                return sum + (kind == .livePhotos ? m.livePhotoVideoBytes : Int64(Double(m.bytes) * ratio))
+            }
+            piles[kind] = Pile(kind: kind, itemIds: left, reclaimableBytes: bytes)
+        }
+        if piles[.similar] != nil {
+            piles[.similar] = Pile(kind: .similar, itemIds: groups.flatMap(\.deleteIds),
+                                   reclaimableBytes: groups.reduce(0) { $0 + $1.reclaimableBytes })
+        }
+        for id in ids { items.removeValue(forKey: id) }
+    }
+}
+
+struct ScanProgress: Sendable {
+    enum Stage: Sendable { case reading, analysing, grouping, done }
+    var stage: Stage
+    var fraction: Double
+    var partial: ScanResult?
+}
+
+/// Reads the library, analyses it on the phone and builds the piles. Runs off the main thread.
+struct ScanEngine {
+    /// Photos taken within this many seconds of each other are compared for look-alikes.
+    static let photoGapSec: Int64 = 90
+    static let videoGapSec: Int64 = 600
+    /// Cosine distance between Vision feature prints below which two shots count as look-alikes.
+    /// Starting value; tune on real libraries in testing (phase 6).
+    static let similarThreshold = 0.12
+    /// Largest group shown at once, so nobody is asked to review thousands in one go.
+    static let maxGroupSize = 50
+
+    let cache: AnalysisCache
+    let keepForever: Set<String>
+
+    func run(update: @escaping @Sendable (ScanProgress) -> Void) async -> ScanResult {
+        var result = ScanResult()
+
+        // 1. Read the library (fast piles appear straight after this).
+        let fetch = PhotoLibrary.fetchAll()
+        var assets: [String: PHAsset] = [:]
+        var ordered: [PHAsset] = []
+        ordered.reserveCapacity(fetch.count)
+        fetch.enumerateObjects { a, _, _ in ordered.append(a) }
+        let total = max(ordered.count, 1)
+        for (i, asset) in ordered.enumerated() {
+            let item = PhotoLibrary.mediaItem(for: asset, keepForever: keepForever)
+            assets[item.id] = asset
+            result.items[item.id] = item
+            result.orderedIds.append(item.id)
+            result.libraryBytes += item.bytes
+            if i % 400 == 0 {
+                if Task.isCancelled { return result }
+                update(ScanProgress(stage: .reading, fraction: 0.25 * Double(i) / Double(total), partial: nil))
+            }
+        }
+        result.selfieIds = Self.selfieIds()
+        let all = result.orderedIds.compactMap { result.items[$0] }
+        result.piles[.largeVideos] = Piles.largeVideos(all)
+        result.piles[.livePhotos] = Piles.livePhotos(all)
+        result.piles[.screenshots] = Piles.screenshots(all)
+        update(ScanProgress(stage: .analysing, fraction: 0.25, partial: result))
+
+        // 2. Work out which items need a feature print: only those taken close in time to another.
+        let photoCandidates = Self.neighbours(all.filter { $0.kind == .photo }, gap: Self.photoGapSec)
+        let videoCandidates = Self.neighbours(all.filter { $0.kind == .video }, gap: Self.videoGapSec)
+
+        // 3. Analyse, newest first, reusing the cache.
+        var analyses: [String: Analysis] = [:]
+        for (i, item) in all.enumerated() {
+            if Task.isCancelled { break }
+            let isPhoto = item.kind == .photo
+            let wantFeature = isPhoto ? photoCandidates.contains(item.id) : videoCandidates.contains(item.id)
+            guard isPhoto || wantFeature, let asset = assets[item.id] else { continue }
+            if let a = await analyse(asset, item: item, wantFeature: wantFeature, wantFaces: wantFeature && isPhoto) {
+                analyses[item.id] = a
+                if let raw = a.screenshotKind, let kind = ScreenshotRules.Kind(rawValue: raw), kind != .none {
+                    result.screenshotKinds[item.id] = kind
+                }
+            }
+            if i % 300 == 299 {
+                Self.buildQualityPiles(&result, analyses: analyses)
+                update(ScanProgress(stage: .analysing, fraction: 0.25 + 0.6 * Double(i) / Double(all.count), partial: result))
+            }
+        }
+        Self.buildQualityPiles(&result, analyses: analyses)
+
+        // 4. Group look-alikes and bursts and pick the best shot in each.
+        update(ScanProgress(stage: .grouping, fraction: 0.88, partial: result))
+        var groups: [SimilarGroup] = []
+        groups += group(all.filter { photoCandidates.contains($0.id) }, kind: .photos, gap: Self.photoGapSec,
+                        analyses: analyses, items: result.items)
+        groups += group(all.filter { videoCandidates.contains($0.id) }, kind: .videos, gap: Self.videoGapSec,
+                        analyses: analyses, items: result.items)
+        groups += await bursts(ordered, result: &result)
+        result.groups = groups.sorted { $0.reclaimableBytes > $1.reclaimableBytes }
+        result.piles[.similar] = Pile(kind: .similar, itemIds: result.groups.flatMap(\.deleteIds),
+                                      reclaimableBytes: result.groups.reduce(0) { $0 + $1.reclaimableBytes })
+
+        await cache.prune(keeping: Set(result.items.keys))
+        await cache.save()
+        update(ScanProgress(stage: .done, fraction: 1, partial: result))
+        return result
+    }
+
+    // MARK: - Steps
+
+    private func analyse(_ asset: PHAsset, item: MediaItem, wantFeature: Bool, wantFaces: Bool) async -> Analysis? {
+        if let cached = await cache.get(item.id),
+           !wantFeature || cached.feature != nil,
+           !item.isScreenshot || cached.screenshotKind != nil {
+            return cached
+        }
+        guard let basic = Analyzer.basic(asset, wantFeature: wantFeature, wantFaces: wantFaces,
+                                         isScreenshot: item.isScreenshot) else { return nil }
+        var analysis = basic.0
+        if wantFaces, let a = await Analyzer.aesthetics(basic.1) {
+            analysis.aesthetics = a.score
+            analysis.isUtility = a.isUtility
+        }
+        await cache.set(item.id, analysis)
+        return analysis
+    }
+
+    private static func buildQualityPiles(_ result: inout ScanResult, analyses: [String: Analysis]) {
+        let blurry = result.orderedIds.compactMap { id -> MediaItem? in
+            guard let m = result.items[id], m.kind == .photo, !m.isProtected, !m.isScreenshot,
+                  let a = analyses[id], Blur.isBlurry(a.signals) || Blur.isAccidental(a.signals) else { return nil }
+            return m
+        }
+        result.piles[.blurry] = Pile(kind: .blurry, itemIds: blurry.map(\.id), reclaimableBytes: blurry.reduce(0) { $0 + $1.bytes })
+        let now = Int64(Date().timeIntervalSince1970)
+        let expired = result.orderedIds.compactMap { id -> MediaItem? in
+            guard let m = result.items[id], !m.isProtected, let kind = result.screenshotKinds[id],
+                  ScreenshotRules.isExpired(kind, createdAt: m.createdAt, now: now) else { return nil }
+            return m
+        }
+        result.piles[.expiredScreenshots] = Pile(kind: .expiredScreenshots, itemIds: expired.map(\.id),
+                                                 reclaimableBytes: expired.reduce(0) { $0 + $1.bytes })
+    }
+
+    private func group(_ items: [MediaItem], kind: SimilarGroup.Kind, gap: Int64,
+                       analyses: [String: Analysis], items byId: [String: MediaItem]) -> [SimilarGroup] {
+        var vectors: [String: [Float]] = [:]
+        for m in items { vectors[m.id] = analyses[m.id]?.featureVector }
+        let clusters = clusterSimilar(items.map { Clusterable(id: $0.id, createdAt: $0.createdAt) }, maxGapSec: gap) { a, b in
+            guard let va = vectors[a], let vb = vectors[b], va.count == vb.count else { return false }
+            if kind == .videos, let ma = byId[a], let mb = byId[b] {
+                let longer = max(ma.durationSec, mb.durationSec), shorter = min(ma.durationSec, mb.durationSec)
+                if longer > 0, shorter / longer < 0.85 { return false }
+            }
+            return cosineDistance(va, vb) < Self.similarThreshold
+        }
+        return clusters.flatMap { $0.chunked(Self.maxGroupSize) }.compactMap {
+            makeGroup($0, kind: kind, analyses: analyses, items: byId)
+        }
+    }
+
+    private func makeGroup(_ ids: [String], kind: SimilarGroup.Kind, analyses: [String: Analysis],
+                           items: [String: MediaItem]) -> SimilarGroup? {
+        let candidates = ids.compactMap { id -> BestShot.Candidate? in
+            guard let m = items[id] else { return nil }
+            // Videos have no sharpness signal, so resolution and recency decide.
+            return BestShot.Candidate(item: m, signals: analyses[id]?.signals ?? QualitySignals(sharpness: 100))
+        }
+        guard candidates.count >= 2 else { return nil }
+        let pick = BestShot.pick(candidates)
+        guard !pick.deleteIds.isEmpty else { return nil }
+        let best = candidates.map(\.item.id).sorted { (pick.scores[$0] ?? 0) > (pick.scores[$1] ?? 0) }
+        let ordered = [pick.keepId] + best.filter { $0 != pick.keepId }
+        return SimilarGroup(id: ids[0], kind: kind, ids: ordered, keepId: pick.keepId, deleteIds: pick.deleteIds,
+                            reclaimableBytes: pick.deleteIds.reduce(0) { $0 + (items[$1]?.bytes ?? 0) })
+    }
+
+    /// Bursts: Photos shows one frame but keeps them all. Frames the person picked in Photos are protected.
+    private func bursts(_ assets: [PHAsset], result: inout ScanResult) async -> [SimilarGroup] {
+        let options = PHFetchOptions()
+        options.includeAllBurstAssets = true
+        var groups: [SimilarGroup] = []
+        for rep in assets where rep.representsBurst {
+            guard let burstId = rep.burstIdentifier else { continue }
+            let frames = PHAsset.fetchAssets(withBurstIdentifier: burstId, options: options)
+            guard frames.count >= 2 else { continue }
+            var ids: [String] = []
+            var analyses: [String: Analysis] = [:]
+            var frameAssets: [PHAsset] = []
+            frames.enumerateObjects { a, _, _ in frameAssets.append(a) }
+            for frame in frameAssets {
+                var item = PhotoLibrary.mediaItem(for: frame, keepForever: keepForever)
+                if frame.burstSelectionTypes.contains(.userPick) { item.keepForever = true }
+                result.items[item.id] = item
+                ids.append(item.id)
+                if let a = await analyse(frame, item: item, wantFeature: false, wantFaces: true) { analyses[item.id] = a }
+            }
+            for chunk in ids.chunked(Self.maxGroupSize) {
+                if let g = makeGroup(chunk, kind: .burst, analyses: analyses, items: result.items) { groups.append(g) }
+            }
+            if Task.isCancelled { break }
+        }
+        return groups
+    }
+
+    // MARK: - Helpers
+
+    /// Ids of items that have another item within `gap` seconds.
+    static func neighbours(_ items: [MediaItem], gap: Int64) -> Set<String> {
+        let sorted = items.sorted { $0.createdAt < $1.createdAt }
+        var out = Set<String>()
+        for i in sorted.indices.dropFirst() where sorted[i].createdAt - sorted[i - 1].createdAt <= gap {
+            out.insert(sorted[i].id)
+            out.insert(sorted[i - 1].id)
+        }
+        return out
+    }
+
+    static func selfieIds() -> Set<String> {
+        let albums = PHAssetCollection.fetchAssetCollections(with: .smartAlbum, subtype: .smartAlbumSelfPortraits, options: nil)
+        var ids = Set<String>()
+        albums.enumerateObjects { album, _, _ in
+            PHAsset.fetchAssets(in: album, options: nil).enumerateObjects { a, _, _ in ids.insert(a.localIdentifier) }
+        }
+        return ids
+    }
+}
+
+extension Array {
+    func chunked(_ size: Int) -> [[Element]] {
+        stride(from: 0, to: count, by: size).map { Array(self[$0..<Swift.min($0 + size, count)]) }
+    }
+}
