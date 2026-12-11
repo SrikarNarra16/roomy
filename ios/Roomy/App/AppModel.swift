@@ -89,17 +89,25 @@ final class AppModel {
         scanFraction = 0
         storage = DeviceStorage.current()
         let engine = ScanEngine(cache: cache, keepForever: keepForever)
-        scanTask = Task.detached(priority: .utility) { [weak self] in
-            let final = await engine.run { progress in
-                Task { @MainActor in self?.apply(progress) }
+        // The heavy work runs on a background task and streams progress back.
+        // This outer task stays on the main actor, so `self` is never touched
+        // from concurrent code (safe under Swift 6 strict concurrency).
+        let (updates, continuation) = AsyncStream<ScanProgress>.makeStream(bufferingPolicy: .bufferingNewest(1))
+        let worker = Task.detached(priority: .utility) {
+            let final = await engine.run { continuation.yield($0) }
+            continuation.finish()
+            return final
+        }
+        scanTask = Task { [weak self] in
+            for await progress in updates {
+                self?.apply(progress)
             }
-            await MainActor.run {
-                guard let self else { return }
-                self.result = final
-                self.isScanning = false
-                self.scanFraction = 1
-                self.lastScan = Date()
-            }
+            let final = await worker.value
+            guard let self else { return }
+            self.result = final
+            self.isScanning = false
+            self.scanFraction = 1
+            self.lastScan = Date()
         }
     }
 
