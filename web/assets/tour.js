@@ -979,7 +979,7 @@
   const doneSheet = sheet('', `<span class="grab"></span><div class="done">
       <span class="sp"></span>
       <div class="done-ring"><svg class="r" viewBox="0 0 128 128"><circle class="tr" cx="64" cy="64" r="62"/><circle class="pr" cx="64" cy="64" r="62"/></svg><span class="tk">${icon('check')}</span></div>
-      <span class="t-head c-muted">You made</span>
+      <span class="t-body c-muted">You made</span>
       <span class="amount" data-amount>0 MB</span>
       <span class="t-body c-muted" data-what></span>
       <span class="total">Total with Roomy <b data-total></b></span>

@@ -95,7 +95,7 @@ a:hover { text-decoration-thickness: 2px }
 button { font: inherit; color: inherit }
 h1, h2, h3 { font-family: var(--serif); font-weight: 600; line-height: 1.06; letter-spacing: -.02em; margin: 0; text-wrap: balance }
 p { margin: 0 0 1em; text-wrap: pretty }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 6px }
 ::selection { background: color-mix(in srgb, var(--accent) 22%, transparent) }
 .wrap { width: min(100% - 2 * var(--gutter), var(--wrap)); margin-inline: auto }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap }
@@ -175,6 +175,7 @@ p { margin: 0 0 1em; text-wrap: pretty }
 .eyebrow::after { content: ""; flex: 1; max-width: 64px; height: 1px; background: var(--line) }
 .h2 { font-size: clamp(36px, 5vw, 60px); font-weight: 600 }
 .lede { font-size: clamp(18px, 1.6vw, 21px); line-height: 1.5; color: var(--muted); max-width: 36em }
+.h2 + .lede { margin-top: 20px }
 .icon-tile { width: 24px; height: 24px; flex: none; display: grid; place-items: center; color: var(--ink) }
 .icon-tile svg { width: 18px; height: 18px }
 
@@ -513,7 +514,7 @@ p { margin: 0 0 1em; text-wrap: pretty }
 .sheetwrap.open { pointer-events: auto }
 .sheetwrap.open .dim { opacity: 1 }
 .isheet { position: absolute; left: 0; right: 0; bottom: 0; top: 64px; border-radius: 38px 38px 0 0; background: var(--canvas); transform: translateY(102%); transition: transform .55s var(--entrance); overflow: hidden }
-.isheet.small { top: auto; height: 520px; left: 8px; right: 8px; bottom: 8px; border-radius: 44px }
+.isheet.small { top: auto; height: auto; padding-bottom: 40px; left: 8px; right: 8px; bottom: 8px; border-radius: 44px }
 .sheetwrap.open .isheet { transform: none }
 .grab { position: absolute; left: 50%; top: 6px; width: 36px; height: 5px; margin-left: -18px; border-radius: 3px; background: var(--tertiary); opacity: .5 }
 .done { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; padding: 24px 24px 42px; text-align: center }
@@ -675,7 +676,7 @@ p { margin: 0 0 1em; text-wrap: pretty }
 .seg button { position: relative; border: 0; background: none; height: 36px; padding: 0 18px; border-radius: 99px; font: 600 14px/1 var(--text); color: var(--muted); cursor: pointer; transition: color .25s }
 .seg button[aria-pressed="true"] { color: var(--ink) }
 .compare { margin-top: 36px; border-top: .5px solid var(--line) }
-.compare div { display: grid; grid-template-columns: minmax(0, 1fr) 76px 76px; gap: 8px; padding: 14px 0; border-bottom: .5px solid var(--line); font-size: 15px; align-items: center }
+.compare div { display: grid; grid-template-columns: minmax(0, 1fr) 76px 100px; gap: 8px; padding: 14px 0; border-bottom: .5px solid var(--line); font-size: 15px; align-items: center }
 .compare div.h { font: 600 13px/1 var(--text); color: var(--muted); letter-spacing: .02em }
 .compare div > span:not(:first-child) { text-align: center; font-weight: 600; font-variant-numeric: tabular-nums }
 .compare svg { width: 18px; height: 18px; color: var(--ink); margin-inline: auto }
