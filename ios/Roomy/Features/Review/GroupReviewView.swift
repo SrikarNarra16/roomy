@@ -66,14 +66,14 @@ struct GroupReviewView: View {
         .navigationTitle("Look-alikes")
         .navigationBarTitleDisplayMode(.large)
         .safeAreaInset(edge: .bottom) {
-            ConfirmBar(count: selected.count, bytes: model.bytes(of: selected), busy: busy, locked: !model.canClear) {
-                let ids = Array(selected)
+            ConfirmBar(count: selected.count, bytes: model.bytes(of: selected), busy: busy, freeLeft: model.freeCleaningLeft) {
+                // In page order, so a free clear that only partly fits takes whole sets from the top first.
+                let ids = pageGroups.flatMap(\.ids).filter { selected.contains($0) }
                 let reason = "Clear \(ids.count) extra \(ids.count == 1 ? "shot" : "shots") and free \(Format.bytes(model.bytes(of: ids)))."
-                if model.canClear {
-                    Task { await deleteMarked(ids) }
-                } else {
+                if let pending = model.requestClear(ids, size: { model.result.items[$0]?.bytes ?? 0 }, reason: reason,
+                                                    run: { chosen in Task { await deleteMarked(chosen) } }) {
                     Haptics.tick()
-                    gate = PendingClear(reason: reason) { Task { await deleteMarked(ids) } }
+                    gate = pending
                 }
             }
         }
@@ -101,7 +101,7 @@ struct GroupReviewView: View {
     }
 
     private func deleteMarked(_ ids: [String]) async {
-        guard model.canClear else { return }
+        guard model.mayClear(model.bytes(of: ids)) else { return }
         busy = true
         defer { busy = false }
         guard let freed = await model.delete(ids) else { return }

@@ -264,10 +264,13 @@ struct HomeView: View {
 
     private var year: Int { Calendar.current.component(.year, from: Date()) }
 
-    /// Scanning is free; Pro clears. Mentions the free trial only when the App Store offers one to this person.
+    /// What's left of the free 1 GB, then what Pro adds. Mentions the free trial only when the App Store offers
+    /// one to this person.
     private var proSubtitle: String {
-        if let trial = model.store.freeTrialLength { return "Clear what Roomy finds. Free for \(trial), then yearly." }
-        return "Scanning is free. Pro clears what Roomy finds."
+        let left = model.freeCleaningLeft ?? 0
+        let allowance = FreeAllowance.line(left: left) + "."
+        if let trial = model.store.freeTrialLength { return "\(allowance) Pro is free for \(trial), then yearly." }
+        return "\(allowance) Pro clears the rest, with no limit."
     }
 
     /// How much of the library the last scan covered, for the line under the big number.

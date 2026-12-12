@@ -97,14 +97,15 @@ struct PileReviewView: View {
         let ids = Array(marked)
         if shrinks {
             shrinkAction = {
-                guardClear(shrinkReason(ids)) { Task { await shrink(ids) } }
+                guardClear(ids, size: { saving($0) }, reason: shrinkReason(ids)) { chosen in Task { await shrink(chosen) } }
             }
         }
-        return ConfirmBar(count: marked.count, bytes: model.bytes(of: marked), busy: busy, locked: !model.canClear,
+        return ConfirmBar(count: marked.count, bytes: model.bytes(of: marked), busy: busy, freeLeft: model.freeCleaningLeft,
                           secondaryTitle: shrinks ? (kind == .largeVideos ? "Compress" : "Make stills") : nil,
                           secondaryAction: shrinkAction) {
-            guardClear("Clear \(ids.count) \(kind.noun(ids.count)) and free \(Format.bytes(model.bytes(of: ids))).") {
-                Task { await deleteMarked(ids) }
+            guardClear(ids, size: { model.result.items[$0]?.bytes ?? 0 },
+                       reason: "Clear \(ids.count) \(kind.noun(ids.count)) and free \(Format.bytes(model.bytes(of: ids))).") { chosen in
+                Task { await deleteMarked(chosen) }
             }
         }
     }
@@ -117,15 +118,24 @@ struct PileReviewView: View {
         if autoPicked { selected = Set(pageIds) }
     }
 
-    /// Clears straight away with Pro; otherwise shows the plans and carries on if the person starts Pro.
-    private func guardClear(_ reason: String, _ action: @escaping () -> Void) {
-        if model.canClear { action() } else { Haptics.tick(); gate = PendingClear(reason: reason, action: action) }
+    /// Clears straight away with Pro or within the free 1 GB; otherwise shows the plans, carries on if the
+    /// person starts Pro, and offers to clear just what fits in the free allowance.
+    private func guardClear(_ ids: [String], size: (String) -> Int64, reason: String, run: @escaping ([String]) -> Void) {
+        if let pending = model.requestClear(ids, size: size, reason: reason, run: run) {
+            Haptics.tick()
+            gate = pending
+        }
+    }
+
+    /// The room compressing a video or making a Live Photo a still is expected to save.
+    private func saving(_ id: String) -> Int64 {
+        ScanResult.saving(of: model.result.items[id], in: kind)
     }
 
     private func shrinkReason(_ ids: [String]) -> String {
         if kind == .largeVideos {
-            let saving = ids.reduce(Int64(0)) { $0 + ScanResult.saving(of: model.result.items[$1], in: .largeVideos) }
-            return "Compress \(ids.count) \(ids.count == 1 ? "video" : "videos") and save about \(Format.bytes(saving))."
+            let total = ids.reduce(Int64(0)) { $0 + saving($1) }
+            return "Compress \(ids.count) \(ids.count == 1 ? "video" : "videos") and save about \(Format.bytes(total))."
         }
         return "Turn \(ids.count) Live \(ids.count == 1 ? "Photo" : "Photos") into stills and keep every photo."
     }
@@ -137,14 +147,14 @@ struct PileReviewView: View {
     private func deleteMarked(_ ids: [String]) async {
         busy = true
         defer { busy = false }
-        guard model.canClear, let freed = await model.delete(ids) else { return }
+        guard model.mayClear(model.bytes(of: ids)), let freed = await model.delete(ids) else { return }
         selected = []
         if page >= pageCount { page = max(0, pageCount - 1) } else { loadPage() }
         done = FreedSummary(bytes: freed, count: ids.count)
     }
 
     private func shrink(_ ids: [String]) async {
-        guard !ids.isEmpty, model.canClear else { return }
+        guard !ids.isEmpty, model.mayClear(ids.reduce(Int64(0)) { $0 + saving($1) }) else { return }
         busy = true
         defer { busy = false }
         var saved: Int64 = 0

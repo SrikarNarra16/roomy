@@ -46,7 +46,8 @@ struct SettingsView: View {
                         if let trial = model.store.freeTrialLength {
                             LabeledContent("Free trial", value: trial)
                         }
-                        Text("Scanning, your piles and the storage view are free. Clearing photos, compressing videos and making stills are part of Roomy Pro.")
+                        LabeledContent("Free cleaning left", value: Format.bytes(model.freeCleaningLeft ?? 0))
+                        Text("Scanning, your piles and the storage view are free, and so is your first \(Format.bytes(FreeAllowance.limit)) of cleaning. After that, clearing photos, compressing videos and making stills are part of Roomy Pro.")
                             .font(.footnote).foregroundStyle(Color.roomyMuted)
                     }
                     Button("Restore purchases") { Task { await model.store.restore() } }

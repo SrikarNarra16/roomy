@@ -24,9 +24,12 @@ struct PaywallView: View {
     private let onClose: (() -> Void)?
     /// What the person was about to do, like "Clear 24 screenshots and free 1.2 GB", shown under the title.
     private let reason: String?
+    /// When a clear is bigger than what's left of the free 1 GB: a button to clear just the part that fits.
+    private let freeChoice: (title: String, action: () -> Void)?
 
-    init(reason: String? = nil, onClose: (() -> Void)? = nil) {
+    init(reason: String? = nil, freeChoice: (title: String, action: () -> Void)? = nil, onClose: (() -> Void)? = nil) {
         self.reason = reason
+        self.freeChoice = freeChoice
         self.onClose = onClose
     }
 
@@ -56,10 +59,10 @@ struct PaywallView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
 
                 VStack(alignment: .leading, spacing: Spacing.m) {
-                    Feature(text: "Clear everything Roomy finds, as often as you like")
+                    Feature(text: "Clear everything Roomy finds, with no limit")
                     Feature(text: "Compress big videos and turn Live Photos into stills")
                     Feature(text: "Share with up to 5 family members on the yearly and lifetime plans")
-                    Feature(text: "Scanning, your piles and the storage view stay free")
+                    Feature(text: "Scanning, your piles, the storage view and your first \(Format.bytes(FreeAllowance.limit)) of cleaning are free")
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.vertical, Spacing.m)
@@ -75,6 +78,9 @@ struct PaywallView: View {
                         if !renewalNote.isEmpty {
                             Text(renewalNote).font(.caption).foregroundStyle(Color.roomyMuted)
                                 .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                        }
+                        if let freeChoice, store.plan == nil {
+                            SecondaryButton(title: freeChoice.title) { Haptics.tick(); freeChoice.action() }
                         }
                         if inOnboarding {
                             Button("Not now") { Haptics.tick(); close() }
@@ -166,7 +172,7 @@ struct PaywallView: View {
     private var subtitle: String {
         guard let plan = store.plan else {
             if let reason { return reason }
-            return "Roomy finds the room for free. Pro clears it, with no limits."
+            return "Roomy finds the room for free, and your first \(Format.bytes(FreeAllowance.limit)) of cleaning is free too. Pro clears the rest, with no limit."
         }
         if plan == .lifetime { return store.isFamilyShared ? "Your family shares Roomy Pro for life with you." : "You own Roomy Pro for life. Thank you." }
         return "You have Roomy Pro \(plan.name). You can switch plans here."

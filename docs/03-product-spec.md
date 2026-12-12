@@ -20,9 +20,11 @@ with room made + Recap card.
    Undo. Batch confirm.
 5. **Review & confirm**: grid of everything marked, total size, one confirm → system delete dialog.
 6. **Recap**: share card (room made, photos reviewed, streak); no personal photos on the card by default.
-7. **Pro** (free scan, paid clean): scanning, the storage view, piles, smart picks and the swipe deck are free;
-   deleting, compressing and making stills need Pro or the yearly plan's free trial. Tapping to clear without Pro
-   opens the plans with what was being cleared, and carries on after purchase. Restore purchases, redeem code,
+7. **Pro** (free scan, paid clean): scanning, the storage view, piles, smart picks and the swipe deck are free,
+   and so is the first 1 GB of cleaning (once per person, kept across reinstalls). After that, deleting,
+   compressing and making stills need Pro or the yearly plan's free trial. A clear bigger than what's left opens
+   the plans with what was being cleared and how much free cleaning is left, offers to clear just what fits, and
+   carries on after purchase. Restore purchases, redeem code,
    manage subscription link. Rules in `ios/Roomy/Store/Tier.swift`, tested in `TierTests`.
 8. **Widget**: room you can make today / streak; quick launch into deck.
 9. **Settings**: iCloud/Google One plan reminder, haptics, theme, alternate icons, privacy page.

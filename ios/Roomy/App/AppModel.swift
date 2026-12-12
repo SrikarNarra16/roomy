@@ -33,6 +33,8 @@ final class AppModel {
     /// Room freed on each day with a cleanup, oldest first, for the storage view's chart. Kept to 90 days.
     private(set) var freedLog: [FreedDay] = []
     private(set) var streak: Int
+    /// Room freed without Pro, counted against the free 1 GB. Kept across reinstalls (see FreeAllowanceStore).
+    private(set) var freeCleaningUsed: Int64
     private(set) var reviewedToday: Int
 
     // Settings
@@ -82,6 +84,7 @@ final class AppModel {
             scanRange = .allTime
         }
         totalFreed = Int64(defaults.integer(forKey: Keys.freed))
+        freeCleaningUsed = FreeAllowanceStore.load()
         if let data = defaults.data(forKey: Keys.freedLog), let log = try? JSONDecoder().decode([FreedDay].self, from: data) {
             freedLog = log
         }
@@ -331,6 +334,10 @@ final class AppModel {
         storage = DeviceStorage.current()
         totalFreed += freed
         defaults.set(Int(totalFreed), forKey: Keys.freed)
+        if !hasPlan, freed > 0 {
+            freeCleaningUsed += freed
+            FreeAllowanceStore.save(freeCleaningUsed)
+        }
         logFreed(freed)
         bumpStreak()
         publishWidgets()
@@ -419,8 +426,42 @@ final class AppModel {
 
     var isPro: Bool { store.isPro }
 
-    /// Clearing (deleting, compressing, making stills) needs Pro or its free trial. Scanning never does.
-    var canClear: Bool { Tier.allows(.clear, plan: store.plan) }
+    /// Pro or its free trial: clearing has no limit.
+    var hasPlan: Bool { store.plan != nil }
+
+    /// What's left of the free 1 GB, or nil with Pro, where there's no limit to show.
+    var freeCleaningLeft: Int64? { hasPlan ? nil : FreeAllowance.left(used: freeCleaningUsed) }
+
+    /// Clearing (deleting, compressing, making stills) is open with Pro, or while some of the free 1 GB is left.
+    /// Scanning never needs either.
+    var canClear: Bool { Tier.allows(.clear, plan: store.plan, freeLeft: freeCleaningLeft ?? 0) }
+
+    /// Whether clearing this much room can go ahead now.
+    func mayClear(_ bytes: Int64) -> Bool {
+        Tier.clearable(bytes: bytes, plan: store.plan, freeLeft: freeCleaningLeft ?? 0)
+    }
+
+    /// Clears `ids` straight away when Pro or the free allowance covers them, and returns nil. Otherwise
+    /// returns the plans to show, with the clear ready to carry on if the person starts Pro, and, when some of
+    /// the free 1 GB is left, the choice to clear just what fits in it.
+    /// `size` is the room each item would free: its size for a delete, the expected saving for a compression.
+    func requestClear(_ ids: [String], size: (String) -> Int64, reason: String,
+                      run: @escaping ([String]) -> Void) -> PendingClear? {
+        let total = ids.reduce(Int64(0)) { $0 + max(0, size($1)) }
+        if mayClear(total) {
+            run(ids)
+            return nil
+        }
+        let left = freeCleaningLeft ?? 0
+        let fit = FreeAllowance.fit(ids, left: left, size: size)
+        let partial: PendingClear.Partial? = fit.ids.isEmpty ? nil : PendingClear.Partial(
+            title: "Clear \(fit.ids.count) for free (\(Format.bytes(fit.bytes)))",
+            action: { run(fit.ids) })
+        let allowance = left > 0
+            ? "You have \(Format.bytes(left)) of free cleaning left, and this is \(Format.bytes(total))."
+            : "You've used your free \(Format.bytes(FreeAllowance.limit)) of cleaning."
+        return PendingClear(reason: "\(reason) \(allowance)", partial: partial) { run(ids) }
+    }
 
     // MARK: - Widgets
 

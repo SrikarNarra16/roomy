@@ -199,8 +199,9 @@ struct ConfirmBar: View {
     let bytes: Int64
     var title = "Delete"
     var busy = false
-    /// No Pro yet: the buttons still work and open the plans, and the caption says clearing is part of Pro.
-    var locked = false
+    /// What's left of the free 1 GB, or nil with Pro. Without Pro the caption shows it, and when the selection
+    /// is bigger the buttons still work and open the plans.
+    var freeLeft: Int64?
     var secondaryTitle: String?
     var secondaryAction: (() -> Void)?
     let action: () -> Void
@@ -219,8 +220,14 @@ struct ConfirmBar: View {
                 Group {
                     if count == 0 {
                         Text("Tap photos to select them")
-                    } else if locked {
-                        Text("\(Format.bytes(bytes)) · \(Image(systemName: "lock.fill")) clearing is part of Roomy Pro")
+                    } else if let freeLeft, bytes > freeLeft {
+                        if freeLeft > 0 {
+                            Text("\(Format.bytes(bytes)) · \(Image(systemName: "lock.fill")) only \(Format.bytes(freeLeft)) of free cleaning left")
+                        } else {
+                            Text("\(Format.bytes(bytes)) · \(Image(systemName: "lock.fill")) your free \(Format.bytes(FreeAllowance.limit)) is used, Pro clears more")
+                        }
+                    } else if let freeLeft {
+                        Text("\(Format.bytes(bytes)) · \(Format.bytes(freeLeft)) of free cleaning left")
                     } else {
                         Text("\(Format.bytes(bytes)) · kept in Recently Deleted for 30 days")
                     }

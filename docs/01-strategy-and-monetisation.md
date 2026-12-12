@@ -41,8 +41,8 @@ Chosen by Srikar on 2026-12-11 for biggest audience + easiest build.
 | Full scan + storage view | yes | yes |
 | Smart piles and best-shot picks (see everything Roomy found) | yes | yes |
 | Swipe review (all photos, On This Day) | yes | yes |
-| Clearing: delete from piles, look-alikes and the deck | – | unlimited |
-| Video compression, Live Photo → still | – | unlimited |
+| Clearing: delete from piles, look-alikes and the deck | first 1 GB, once | unlimited |
+| Video compression, Live Photo → still | within the same 1 GB | unlimited |
 | Storage Recap share card, streaks, widget | yes | yes + themes |
 | Alternate app icons, themes | – | yes |
 | Family Sharing (up to 6) | – | yearly + lifetime |
@@ -67,6 +67,15 @@ scan" is a known complaint, Roomy keeps it honest: the scan and its numbers are 
 open only when someone taps to clear (with what they were clearing, like "Clear 24 screenshots and free 1.2 GB"),
 there's always a clear close button, no timers or scare copy, and if they start the trial the clear carries on
 by itself with iOS's own delete prompt. The plans also show once at the end of the introduction, with "Not now".
+
+**First 1 GB of cleaning free (decided 12 Dec 2026).** So people see Roomy free real space before they're asked
+to pay, everyone can delete, compress and make stills until 1 GB in total is freed. It's counted once per person,
+not per day, from room actually freed by completed deletes and compressions made without Pro. The count is kept in
+the keychain as well as the app's settings, so deleting and reinstalling Roomy doesn't reset it (erasing the phone
+or a new phone without a backup does). Home, Settings and the review screens show what's left ("760 MB of free
+cleaning left"). When a clear would go past the limit, the plans open honestly, saying how much is left, and offer
+to clear just the items that still fit. Prices and plans are unchanged. Rules in `Tier.swift` and
+`FreeAllowance.swift`, tested in `TierTests` and `FreeAllowanceTests`.
 
 ## Illustrative numbers (not a forecast)
 At 30k downloads/month, 4% paying, ~$15 net per payer-year ≈ $18k/yr run-rate gained each month of cohorts.
