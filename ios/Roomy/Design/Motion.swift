@@ -54,36 +54,6 @@ extension View {
     }
 }
 
-// MARK: - Status bar blur
-
-/// A soft frosted band behind the clock and battery, fading out at its lower edge like Photos and Music.
-/// It only shows once content has scrolled up under the status bar, so the top of a screen at rest stays
-/// perfectly clear. It fades in and out with the scroll.
-struct StatusBarBlur: View {
-    /// True once content sits under the status bar.
-    var visible: Bool = true
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        GeometryReader { geo in
-            Rectangle()
-                .fill(.ultraThinMaterial)
-                .mask {
-                    LinearGradient(stops: [.init(color: .black, location: 0),
-                                           .init(color: .black, location: 0.6),
-                                           .init(color: .black.opacity(0), location: 1)],
-                                   startPoint: .top, endPoint: .bottom)
-                }
-                .frame(height: geo.safeAreaInsets.top + 18)
-                .ignoresSafeArea(edges: .top)
-        }
-        .opacity(visible ? 1 : 0)
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.22), value: visible)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
-}
-
 /// Reads how far a scroll view has moved, for headers that collapse as you scroll.
 struct ScrollOffsetKey: PreferenceKey {
     static let defaultValue: CGFloat = 0
@@ -97,6 +67,23 @@ extension View {
             GeometryReader { geo in
                 Color.clear.preference(key: ScrollOffsetKey.self, value: geo.frame(in: .named(space)).minY)
             }
+        }
+    }
+}
+
+extension View {
+    /// Put on a scroll view: reports how far its content has moved, 0 at rest and negative as it scrolls down.
+    /// iOS 18 and later read it from the scroll view itself, which is exact and updates every frame.
+    /// iOS 17 has no such hook, so there the `reportsScrollOffset` preference does the job instead.
+    @ViewBuilder func readsScrollOffset(_ action: @escaping (CGFloat) -> Void) -> some View {
+        if #available(iOS 18.0, *) {
+            onScrollGeometryChange(for: CGFloat.self) { geometry in
+                -(geometry.contentOffset.y + geometry.contentInsets.top)
+            } action: { _, offset in
+                action(offset)
+            }
+        } else {
+            self
         }
     }
 }

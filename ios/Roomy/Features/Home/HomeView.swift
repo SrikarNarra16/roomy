@@ -68,6 +68,10 @@ struct HomeView: View {
     @State private var scrollY: CGFloat = 0
     /// True from a tap on Scan (or a pull to refresh) until that scan ends, for the haptic when it lands.
     @State private var waitingOnScan = false
+    /// Room Roomy could free when the person asked for a scan, to say what the scan found.
+    @State private var reclaimBeforeScan: Int64 = 0
+    /// A short note under the header when a scan the person asked for ends: "Up to date" or what it found.
+    @State private var scanNote: String?
     @Namespace private var zoom
 
     private var collapsed: Bool { scrollY < -36 }
@@ -116,8 +120,14 @@ struct HomeView: View {
     private var home: some View {
         ZStack(alignment: .top) {
             scroll
-            StatusBarBlur(visible: underStatusBar)
-            CompactTitleBar(visible: collapsed, onScan: scanNow) { showSettings = true }
+            CompactTitleBar(backed: underStatusBar, visible: collapsed, scanDone: scanNote != nil,
+                            onScan: scanNow) { showSettings = true }
+            if let scanNote {
+                ScanNote(text: scanNote)
+                    .padding(.top, 52)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .zIndex(2)
+            }
         }
         .background(Color.roomyCanvas.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
@@ -126,9 +136,21 @@ struct HomeView: View {
             // A scan the person asked for: a light tap when it lands, a richer one if it found room.
             guard was, !now, waitingOnScan else { return }
             waitingOnScan = false
+            let found = model.reclaimable - reclaimBeforeScan
+            showScanNote(found > 0 ? "Found \(Format.bytes(found)) more" : "Up to date")
             // When results stream in, the summary already gives this tap; don't double it.
             guard !model.showsPartialResults else { return }
-            if model.reclaimable > 0 { Haptics.success() } else { Haptics.tick() }
+            if found > 0 { Haptics.success() } else { Haptics.tick() }
+        }
+    }
+
+    /// Shows the note for a moment, then lets it slide away.
+    private func showScanNote(_ text: String) {
+        withAnimation(.roomySpring) { scanNote = text }
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(1.8))
+            guard scanNote == text else { return }
+            withAnimation(.easeOut(duration: 0.3)) { scanNote = nil }
         }
     }
 
@@ -136,6 +158,8 @@ struct HomeView: View {
     private func scanNow() {
         guard !model.isScanning else { return }
         Haptics.tick()
+        withAnimation(.easeOut(duration: 0.2)) { scanNote = nil }
+        reclaimBeforeScan = model.reclaimable
         waitingOnScan = true
         model.scan(force: true)
     }
@@ -164,7 +188,7 @@ struct HomeView: View {
     private var scroll: some View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Spacing.m) {
-                    HomeHeader(onScan: scanNow) { showSettings = true }
+                    HomeHeader(scanDone: scanNote != nil, onScan: scanNow) { showSettings = true }
                         .reportsScrollOffset(in: "home")
                         .opacity(collapsed ? 0 : 1)
                         .animation(.roomySnappy, value: collapsed)
@@ -222,7 +246,11 @@ struct HomeView: View {
             }
             .scrollIndicators(.hidden)
             .coordinateSpace(.named("home"))
-            .onPreferenceChange(ScrollOffsetKey.self) { scrollY = $0 }
+            .onPreferenceChange(ScrollOffsetKey.self) { value in
+                // iOS 18 and later read the offset straight from the scroll view below; this is the iOS 17 path.
+                if #unavailable(iOS 18.0) { scrollY = value }
+            }
+            .readsScrollOffset { scrollY = $0 }
             .refreshable { scanNow() }
     }
 
@@ -292,6 +320,7 @@ struct HomeView: View {
 // MARK: - Header
 
 private struct HomeHeader: View {
+    let scanDone: Bool
     let onScan: () -> Void
     let onSettings: () -> Void
 
@@ -299,49 +328,80 @@ private struct HomeHeader: View {
         HStack(spacing: Spacing.xs) {
             RoomyWordmark()
             Spacer()
-            ScanButton(action: onScan)
+            ScanButton(done: scanDone, action: onScan)
             CircleIconButton(systemImage: "gearshape", label: "Settings", action: onSettings)
         }
         .padding(.top, Spacing.xs)
     }
 }
 
-/// Scans the library again. The arrow turns while a scan runs; with Reduce Motion it dims instead.
+/// Scans the library again. It sinks when pressed, the arrow turns for as long as the scan runs,
+/// and a mint check shows for a moment when it ends, even when nothing new turned up.
+/// With Reduce Motion the arrow dims instead of turning.
 private struct ScanButton: View {
     var size: CGFloat = 36
+    let done: Bool
     let action: () -> Void
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var turning = false
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: "arrow.clockwise")
-                .font(.system(size: size * 0.42, weight: .medium))
-                .foregroundStyle(Color.roomyInk)
-                .rotationEffect(.degrees(turning ? 360 : 0))
-                .opacity(model.isScanning && reduceMotion ? 0.45 : 1)
-                .frame(width: size, height: size)
-                .background(Color.roomySurface2, in: Circle())
-                .frame(minWidth: 44, minHeight: 44)
-                .contentShape(Rectangle())
+            ZStack {
+                if done && !model.isScanning {
+                    Image(systemName: "checkmark")
+                        .foregroundStyle(Color.roomyLink)
+                        .transition(.scale(scale: 0.4).combined(with: .opacity))
+                } else if model.isScanning && !reduceMotion {
+                    // Driven by the clock rather than a repeating animation, so it stops cleanly.
+                    TimelineView(.animation) { context in
+                        let turn = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 0.9) / 0.9
+                        arrow.rotationEffect(.degrees(turn * 360))
+                    }
+                    .transition(.opacity)
+                } else {
+                    arrow
+                        .opacity(model.isScanning ? 0.4 : 1)
+                        .transition(.scale(scale: 0.6).combined(with: .opacity))
+                }
+            }
+            .font(.system(size: size * 0.42, weight: .semibold))
+            .frame(width: size, height: size)
+            .background(done && !model.isScanning ? Color.roomyAccentSoft : Color.roomySurface2, in: Circle())
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(Rectangle())
         }
-        .buttonStyle(PressableStyle())
-        .disabled(model.isScanning)
-        .accessibilityLabel(model.isScanning ? "Scanning" : "Scan again")
+        .buttonStyle(PressableStyle(scale: 0.88))
+        // Not .disabled: that would grey the turning arrow. A tap while scanning does nothing.
+        .allowsHitTesting(!model.isScanning)
+        .animation(.roomySpring, value: done)
+        .animation(.roomySnappy, value: model.isScanning)
+        .accessibilityLabel(model.isScanning ? "Scanning" : (done ? "Up to date" : "Scan again"))
         .accessibilityHint(model.isScanning ? "" : "Looks through your photos for new room to free")
-        .onChange(of: model.isScanning, initial: true) { _, scanning in spin(scanning) }
-        .onChange(of: reduceMotion) { _, _ in spin(model.isScanning) }
     }
 
-    private func spin(_ scanning: Bool) {
-        if scanning && !reduceMotion {
-            turning = false
-            withAnimation(.linear(duration: 1.1).repeatForever(autoreverses: false)) { turning = true }
-        } else {
-            // Finish the current turn smoothly rather than snapping back.
-            withAnimation(.roomySnappy) { turning = false }
+    private var arrow: some View {
+        Image(systemName: "arrow.clockwise").foregroundStyle(Color.roomyInk)
+    }
+}
+
+/// A small pill under the header when a scan the person asked for ends.
+private struct ScanNote: View {
+    let text: String
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.roomyMint)
+            Text(text).foregroundStyle(Color.roomyInk)
         }
+            .font(.footnote.weight(.semibold))
+            .padding(.horizontal, Spacing.m)
+            .frame(minHeight: 34)
+            .background(.regularMaterial, in: Capsule())
+            .overlay(Capsule().strokeBorder(Color.roomyLine, lineWidth: Spacing.hairline))
+            .shadow(color: .black.opacity(0.08), radius: 10, y: 4)
+            .accessibilityAddTraits(.updatesFrequently)
+            .onAppear { UIAccessibility.post(notification: .announcement, argument: text) }
     }
 }
 
@@ -371,33 +431,44 @@ private struct LastScanLine: View {
     }
 }
 
-/// Fades in once the big header has scrolled away: a frosted bar with the name and the two buttons.
+/// The bar at the top of the home screen once it scrolls.
+/// - `backed`: as soon as anything moves up under the clock, a frosted backing with a hairline fades in
+///   behind the status bar and the header, so the time and battery never sit on top of content.
+/// - `visible`: once the big header has gone, the name and the two buttons fade in on that backing.
 private struct CompactTitleBar: View {
+    let backed: Bool
     let visible: Bool
+    let scanDone: Bool
     let onScan: () -> Void
     let onSettings: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack {
             Text("Roomy").font(.system(.headline, design: .serif)).foregroundStyle(Color.roomyInk)
             HStack(spacing: 0) {
                 Spacer()
-                ScanButton(size: 30, action: onScan)
+                ScanButton(size: 30, done: scanDone, action: onScan)
                 CircleIconButton(systemImage: "gearshape", label: "Settings", size: 30, action: onSettings)
             }
         }
         .padding(.horizontal, Spacing.s)
-        .frame(height: 44)
-        .background {
-            Rectangle().fill(.bar)
-                .overlay(alignment: .bottom) { Rectangle().fill(Color.roomyLine).frame(height: Spacing.hairline) }
-                .ignoresSafeArea(edges: .top)
-        }
+        .frame(height: 52)
         .opacity(visible ? 1 : 0)
-        .offset(y: visible ? 0 : -8)
-        .animation(.roomySnappy, value: visible)
+        .offset(y: visible || reduceMotion ? 0 : 6)
         .allowsHitTesting(visible)
         .accessibilityHidden(!visible)
+        .frame(maxWidth: .infinity)
+        .background(alignment: .top) {
+            Rectangle()
+                .fill(.bar)
+                .overlay(alignment: .bottom) { Rectangle().fill(Color.roomyLine).frame(height: Spacing.hairline) }
+                .ignoresSafeArea(edges: .top)
+                .opacity(backed ? 1 : 0)
+                .allowsHitTesting(false)
+        }
+        .animation(.easeOut(duration: 0.2), value: backed)
+        .animation(.roomySnappy, value: visible)
     }
 }
 
