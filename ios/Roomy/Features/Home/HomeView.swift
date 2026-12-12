@@ -64,6 +64,7 @@ struct HomeView: View {
     @State private var showSettings = false
     @State private var showPaywall = false
     @State private var showRange = false
+    @State private var showStorage = false
     @State private var appeared = false
     @State private var scrollY: CGFloat = 0
     /// True from a tap on Scan (or a pull to refresh) until that scan ends, for the haptic when it lands.
@@ -92,6 +93,7 @@ struct HomeView: View {
         .sheet(isPresented: $showSettings) { SettingsView() }
         .sheet(isPresented: $showPaywall) { PaywallView() }
         .sheet(isPresented: $showRange) { ScanRangeSheet(current: model.scanRange) }
+        .sheet(isPresented: $showStorage) { StorageSheet(zoom: zoom) { show($0) } }
         .task { model.scan() }
     }
 
@@ -194,7 +196,9 @@ struct HomeView: View {
                         .animation(.roomySnappy, value: collapsed)
                         .staggered(0, visible: $appeared)
                     if model.access == .limited { LimitedAccessCard().staggered(1, visible: $appeared) }
-                    HeroSummary(scanned: scannedLine).staggered(1, visible: $appeared)
+                    HeroSummary(scanned: scannedLine) { showStorage = true }
+                        .zoomSource("storage", in: zoom)
+                        .staggered(1, visible: $appeared)
 
                     if !model.onThisDayIds.isEmpty {
                         MemoriesCard(ids: model.onThisDayIds) { show(.deck(.onThisDay)) }
@@ -479,6 +483,8 @@ private struct CompactTitleBar: View {
 private struct HeroSummary: View {
     /// "1,204 photos and videos from the last 3 months".
     let scanned: String
+    /// Opens the storage view, from the ring or the storage line.
+    let onStorage: () -> Void
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .largeTitle) private var numberSize: CGFloat = 52
@@ -509,19 +515,24 @@ private struct HeroSummary: View {
                     }
                 }
                 Spacer(minLength: 0)
-                ring
+                Button(action: onStorage) { ring }
+                    .buttonStyle(PressableStyle(scale: 0.92))
+                    .disabled(model.storage.total == 0)
             }
 
             if model.isScanning {
                 progress.transition(.opacity)
             } else if model.storage.total > 0 {
-                storageLine.transition(.opacity)
+                Button(action: onStorage) { storageLine }
+                    .buttonStyle(PressableStyle())
+                    .transition(.opacity)
             }
         }
         .padding(.horizontal, Spacing.xs)
         .padding(.top, Spacing.m)
         .padding(.bottom, Spacing.s)
         .accessibilityElement(children: .combine)
+        .accessibilityAction(named: "Storage details", onStorage)
         .animation(.roomyEntrance, value: model.isScanning)
         .animation(.roomyEntrance, value: mode)
         // Light taps as a scan the person is waiting on moves to its next step, and when it finishes.
@@ -587,6 +598,10 @@ private struct HeroSummary: View {
                 Text("\(Format.bytes(model.storage.available)) free of \(Format.bytes(model.storage.total))")
                     .foregroundStyle(Color.roomyInk).monospacedDigit()
                     .contentTransition(.numericText(value: Double(model.storage.available)))
+                Image(systemName: "chevron.right")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(Color.roomyTertiary)
+                    .accessibilityHidden(true)
             }
             if model.totalFreed > 0 {
                 HStack(spacing: Spacing.s) {
@@ -603,6 +618,7 @@ private struct HeroSummary: View {
         .minimumScaleFactor(0.8)
         .padding(.top, Spacing.s)
         .overlay(alignment: .top) { Rectangle().fill(Color.roomyLine).frame(height: Spacing.hairline) }
+        .contentShape(Rectangle())
         .animation(.roomySpring, value: model.totalFreed > 0)
         .animation(.roomySpring, value: model.storage.available)
     }

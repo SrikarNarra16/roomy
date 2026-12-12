@@ -30,6 +30,8 @@ final class AppModel {
 
     // Progress the person has made
     private(set) var totalFreed: Int64
+    /// Room freed on each day with a cleanup, oldest first, for the storage view's chart. Kept to 90 days.
+    private(set) var freedLog: [FreedDay] = []
     private(set) var streak: Int
     private(set) var reviewedToday: Int
 
@@ -65,6 +67,7 @@ final class AppModel {
         static let onboarded = "onboarded", haptics = "haptics", cloud = "cloudProvider", keep = "keepForever"
         static let quota = "quota", freed = "totalFreed", streak = "streak", lastClean = "lastCleanDay"
         static let reviewed = "reviewedToday", reviewedDay = "reviewedDay", range = "scanRange"
+        static let freedLog = "freedLog"
     }
 
     init() {
@@ -78,6 +81,9 @@ final class AppModel {
             scanRange = .allTime
         }
         totalFreed = Int64(defaults.integer(forKey: Keys.freed))
+        if let data = defaults.data(forKey: Keys.freedLog), let log = try? JSONDecoder().decode([FreedDay].self, from: data) {
+            freedLog = log
+        }
         streak = defaults.integer(forKey: Keys.streak)
         lastCleanDay = defaults.string(forKey: Keys.lastClean) ?? ""
         let today = Self.dayString(Date())
@@ -324,8 +330,21 @@ final class AppModel {
         storage = DeviceStorage.current()
         totalFreed += freed
         defaults.set(Int(totalFreed), forKey: Keys.freed)
+        logFreed(freed)
         bumpStreak()
         publishWidgets()
+    }
+
+    private func logFreed(_ bytes: Int64) {
+        guard bytes > 0 else { return }
+        let today = Self.dayString(Date())
+        if let last = freedLog.indices.last, freedLog[last].day == today {
+            freedLog[last].bytes += bytes
+        } else {
+            freedLog.append(FreedDay(day: today, bytes: bytes))
+        }
+        if freedLog.count > 90 { freedLog.removeFirst(freedLog.count - 90) }
+        if let data = try? JSONEncoder().encode(freedLog) { defaults.set(data, forKey: Keys.freedLog) }
     }
 
     /// Counts swipe-deck decisions for the daily streak.
@@ -491,4 +510,10 @@ final class AppModel {
         f.dateFormat = "yyyy-MM-dd"
         return f.string(from: date)
     }
+}
+
+/// Room freed on one day ("yyyy-MM-dd" in the person's time zone).
+struct FreedDay: Codable, Hashable, Sendable {
+    let day: String
+    var bytes: Int64
 }
