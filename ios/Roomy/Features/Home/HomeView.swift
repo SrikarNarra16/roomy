@@ -93,7 +93,7 @@ struct HomeView: View {
         .sheet(isPresented: $showSettings) { SettingsView() }
         .sheet(isPresented: $showPaywall) { PaywallView() }
         .sheet(isPresented: $showRange) { ScanRangeSheet(current: model.scanRange) }
-        .sheet(isPresented: $showStorage) { StorageSheet(zoom: zoom) { show($0) } }
+        .sheet(isPresented: $showStorage) { StorageSheet { show($0) } }
         .task { model.scan() }
     }
 
@@ -197,7 +197,6 @@ struct HomeView: View {
                         .staggered(0, visible: $appeared)
                     if model.access == .limited { LimitedAccessCard().staggered(1, visible: $appeared) }
                     HeroSummary(scanned: scannedLine) { showStorage = true }
-                        .zoomSource("storage", in: zoom)
                         .staggered(1, visible: $appeared)
 
                     if !model.onThisDayIds.isEmpty {
