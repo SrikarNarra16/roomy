@@ -444,7 +444,7 @@
   const scanbox = $('#scanbox'), storage = $('#storage'), pbar = $('#pbar'), dots = $$('#dots i'), stageEl = $('#stage'), scanPct = $('#scanpct');
   const STAGES = ['Reading your library', 'Checking photos on your iPhone', 'Finding look-alikes'];
   const DONE_AT = { screens: .34, expired: .46, videos: .56, live: .66, blurry: .82, lookalikes: 1 };
-  let scanRaf = 0, scanResolve = null, started = false, io = null;
+  let scanRaf = 0, scanResolve = null, started = false, io = null, firstScan = true;
   const scanBtns = $$('.scan-btn', home), lastScanEl = $('#last-scan');
   let lastScan = Date.now() - 5 * 60e3;
   const rtf = new Intl.RelativeTimeFormat('en', { numeric: 'always' });
@@ -454,7 +454,7 @@
       : mins < 1 ? 'Scanned just now' : `Scanned ${rtf.format(-mins, 'minute')}`;
     for (const b of scanBtns) {
       b.classList.toggle('busy', scanning);
-      if (b.tagName === 'BUTTON') { b.setAttribute('aria-label', scanning ? 'Scanning' : 'Scan again'); b.setAttribute('aria-disabled', String(scanning)) }
+      if (b.tagName === 'BUTTON') b.setAttribute('aria-label', scanning ? 'Show the scan' : 'Scan again');
     }
   };
   setInterval(() => { if (!S.scanning) paintLastScan(false) }, 30e3);
@@ -476,16 +476,27 @@
     clearTimeout(noteTimer);
     noteTimer = setTimeout(() => scanNote.classList.remove('on'), 1800);
   };
+  // The Scan button opens the full-screen scan. If a scan is already running, it opens that one.
   for (const b of scanBtns) b.addEventListener('click', async () => {
-    if (S.scanning || current !== 'home') return;
+    if (current !== 'home') return;
+    if (S.scanning) {
+      if (!th.open && started) { haptic(); openTheater({ before: reclaimable(), first: firstScan, quick: false }) }
+      return;
+    }
     haptic();
+    const first = !started;
     started = true;
     io?.disconnect();
     const before = reclaimable();
-    homeScroll.scrollTo({ top: 0, behavior: still() ? 'auto' : 'smooth' });
-    await startScan(2200);
-    haptic(12);
-    scanDone(reclaimable() - before);
+    // Soon after the last scan there's little new to read, so the scan is short and the finish lingers less.
+    const quick = !first && Date.now() - th.lastAsked < TH_RECENT;
+    homeScroll.scrollTo({ top: 0, behavior: 'auto' });
+    firstScan = first;
+    const run = startScan(quick ? 1300 : 3400);
+    openTheater({ before, first, quick });
+    await run;
+    th.lastAsked = Date.now();
+    if (!th.said) { haptic(12); scanDone(reclaimable() - before) }
   });
   const scanFrame = (pct, loading) => {
     const step = pct < .3 ? 0 : pct < .72 ? 1 : 2;
@@ -495,6 +506,8 @@
     scanPct.textContent = `${Math.round(pct * 100)}%`;
     setReadout(`Scanning the sample library · <b>${Math.round(pct * 100)}%</b>`, pct);
     for (const id of [...loading]) if (pct >= DONE_AT[id]) { loading.delete(id); setTile(pileById(id), true) }
+    scanAt = pct;
+    paintTheater(pct);
   };
   const finishScan = () => {
     if (!S.scanning) return;
@@ -507,6 +520,8 @@
     settleHome(!still());
     lastScan = Date.now();
     paintLastScan(false);
+    scanAt = 1;
+    finishTheater();
     scanResolve?.();
   };
   const scanLook = () => {
@@ -526,6 +541,7 @@
   };
   const startScan = (dur = 3600) => new Promise(res => {
     S.scanning = true;
+    scanAt = 0;
     scanResolve = res;
     const loading = scanLook();
     if (still()) { scanFrame(1, loading); finishScan(); return }
@@ -538,6 +554,181 @@
     };
     scanRaf = requestAnimationFrame(tick);
   });
+
+  /* ======================================================================
+     Full-screen scan, like the app's ScanTheater: the newest photos stream past under a mint beam, the
+     ring fills with the scan's progress while the room found counts up, and the six piles fill one by one.
+     When the scan ends the ring sends out a ripple, says what it found and hands back to home. A rescan
+     soon after the last one is short and lingers less. Hide keeps the scan going on home; Stop ends it.
+     ====================================================================== */
+  const TH_RECENT = 60e3;
+  const th = {
+    el: el(`<div class="theater" role="dialog" aria-modal="true" aria-labelledby="th-t" hidden>
+      <div class="th-glow" aria-hidden="true"></div>
+      <div class="th-in">
+        <div class="th-top"><svg class="mark" viewBox="0 0 100 100" aria-hidden="true"><path class="ring" d="M84.45 58.59A35.50 35.50 0 1 1 45.06 14.85"/><path class="slice" d="M60.97 16.24A35.50 35.50 0 0 1 84.72 42.62"/></svg><span class="wm" id="th-t">Scanning</span><span class="sp"></span><button class="i-circle press" type="button" data-th-hide aria-label="Hide, the scan keeps going">${icon('chev')}</button></div>
+        <div class="th-gap"></div>
+        <div class="th-river" aria-hidden="true"><div class="rw"></div><div class="rw rev"></div><div class="rw slow"></div><span class="beam"></span></div>
+        <div class="th-gap"></div>
+        <div class="th-ring" role="img" aria-label="Scanning">
+          <svg viewBox="0 0 220 220" aria-hidden="true"><circle class="tr" cx="110" cy="110" r="104"/><circle class="pg" cx="110" cy="110" r="104" pathLength="100" stroke-dasharray="0 100"/><circle class="rp" cx="110" cy="110" r="104"/></svg>
+          <span class="sweep" aria-hidden="true"></span>
+          <div class="th-mid" aria-hidden="true"><span class="w" data-th-word>Reading</span><span class="ok" data-th-ok>${icon('check')}</span><b data-th-bytes>0 KB</b><span class="c" data-th-cap>found so far</span></div>
+        </div>
+        <div class="th-gap"></div>
+        <div class="th-piles" data-th-piles></div>
+        <div class="th-gap"></div>
+        <div class="th-foot">
+          <div class="steps t-foot"><span class="dots" data-th-dots><i></i><i></i><i></i></span><span class="st" data-th-stage>Reading your library</span><b data-th-pct>0%</b></div>
+          <div class="pbar"><i data-th-bar></i></div>
+          <button type="button" class="th-stop" data-th-stop>Stop scan</button>
+        </div>
+      </div>
+      <p class="sr-only" aria-live="polite" data-th-live></p>
+    </div>`),
+    open: false, finished: false, said: false, before: 0, first: false, quick: false,
+    counts: {}, lastTap: 0, hold: 0, lastAsked: 0, from: null,
+  };
+  ios.append(th.el);
+  const thq = s => th.el.querySelector(s);
+  const thRing = thq('.pg'), thRingBox = thq('.th-ring'), thBytes = thq('[data-th-bytes]'), thCap = thq('[data-th-cap]'), thWord = thq('[data-th-word]');
+  const thStage = thq('[data-th-stage]'), thPct = thq('[data-th-pct]'), thBar = thq('[data-th-bar]'), thDots = [...th.el.querySelectorAll('[data-th-dots] i')];
+  const thStop = thq('[data-th-stop]'), thTitle = thq('#th-t'), thLive = thq('[data-th-live]'), thPiles = thq('[data-th-piles]');
+  let scanAt = 0; // the scan's progress, 0 to 1, so the full-screen scan can open on a scan already running
+
+  const artOf = it => it.shot ? shot(it.shot, it.seed) : scene(it.k, it.seed, it.v || 0);
+  const pileItems = p => p.def.id === 'lookalikes' ? p.groups.flatMap(g => g.items) : p.items;
+  // Deals the sample's photos into three rows, taking one from each pile in turn so neighbours differ.
+  const buildRiver = () => {
+    const lists = S.piles.map(pileItems).filter(l => l.length);
+    const pick = [];
+    for (let i = 0; pick.length < 36 && i < 40; i++) for (const l of lists) if (l[i] && pick.length < 36) pick.push(l[i]);
+    const rows = [[], [], []];
+    pick.forEach((it, i) => rows[i % 3].push(it));
+    th.el.querySelectorAll('.th-river .rw').forEach((rw, r) => {
+      const tiles = rows[r].map(it => `<span class="tl">${artOf(it)}</span>`).join('');
+      rw.innerHTML = `<span class="run">${tiles}</span><span class="run">${tiles}</span>`;
+    });
+  };
+  const buildChips = () => {
+    th.counts = {};
+    thPiles.innerHTML = S.piles.map(p => {
+      const cover = pileItems(p)[0];
+      th.counts[p.def.id] = 0;
+      return `<div class="chip" data-c="${p.def.id}"><span class="ci">${icon(p.def.icon)}${cover ? `<span class="cv">${artOf(cover)}</span>` : ''}</span><span class="ct"><span class="nm">${p.def.title}</span><span class="n">Looking</span></span></div>`;
+    }).join('');
+  };
+  // How far each pile has filled at a point in the scan: it fills over the stretch before it's done.
+  const pileShare = (id, pct) => Math.min(1, Math.max(0, (pct - (DONE_AT[id] - .28)) / .28));
+  const paintTheater = pct => {
+    if (!th.open || th.finished) return;
+    let found = 0;
+    for (const p of S.piles) {
+      const f = pileShare(p.def.id, pct), id = p.def.id;
+      found += saving(p) * f;
+      const n = Math.round(remain(p).count * f);
+      if (n !== th.counts[id]) {
+        const chip = thq(`[data-c="${id}"]`);
+        const was = th.counts[id];
+        th.counts[id] = n;
+        chip.querySelector('.n').textContent = n ? num(n) : 'Looking';
+        chip.classList.toggle('has', n > 0);
+        if (n > was) {
+          chip.classList.remove('lit'); void chip.offsetWidth; chip.classList.add('lit');
+          // A light tap as photos land in a pile, never more than a few a second.
+          const now = performance.now();
+          if (now - th.lastTap > 220) { th.lastTap = now; haptic(6) }
+        }
+      }
+    }
+    const step = pct < .3 ? 0 : pct < .72 ? 1 : 2;
+    thRing.setAttribute('stroke-dasharray', `${Math.max(pct * 100, .1).toFixed(2)} 100`);
+    thWord.textContent = ['Reading', 'Checking', 'Grouping'][step];
+    thBytes.textContent = fmt(found);
+    const line = step === 0 ? `Reading ${num(Math.min(S.scanned, S.scanned * pct / .3))} of ${num(S.scanned)}` : step === 1 ? 'Checking each photo on this iPhone' : 'Finding look-alikes';
+    if (thStage.textContent !== line) thStage.textContent = line;
+    thDots.forEach((d, i) => { d.className = i < step ? 'on' : i === step ? 'now' : '' });
+    thPct.textContent = `${Math.floor(pct * 100)}%`;
+    thBar.style.setProperty('--f', pct.toFixed(3));
+    thRingBox.setAttribute('aria-label', `Scanning, ${Math.round(pct * 100)} percent, ${fmt(found)} found so far`);
+  };
+  // The scan ended with the full-screen scan open: close the ring, say what it found, then hand back.
+  const finishTheater = () => {
+    if (!th.open || th.finished) return;
+    th.finished = th.said = true;
+    for (const p of S.piles) {
+      const chip = thq(`[data-c="${p.def.id}"]`), n = remain(p).count;
+      chip.querySelector('.n').textContent = n ? num(n) : 'All clear';
+      chip.classList.toggle('has', n > 0);
+    }
+    const rec = reclaimable(), more = rec - th.before;
+    const found = th.first ? rec > 1e6 : more > 1e6;
+    const cap = th.first ? (rec > 1e6 ? 'you can free up' : 'your library is tidy') : found ? `${fmt(more)} more than before` : 'up to date';
+    thRing.setAttribute('stroke-dasharray', '100 100');
+    thTitle.textContent = 'Scan done';
+    thq('[data-th-ok]').innerHTML = icon(found ? 'sparkle' : 'check');
+    thBytes.textContent = fmt(rec);
+    thCap.textContent = cap;
+    thCap.classList.toggle('more', found && !th.first);
+    thStage.textContent = `Checked ${num(S.scanned)} photos and videos`;
+    thDots.forEach(d => { d.className = 'on' });
+    thPct.textContent = '100%';
+    thBar.style.setProperty('--f', 1);
+    thStop.textContent = 'Back to home';
+    thq('[data-th-hide]').setAttribute('aria-label', 'Close');
+    const said = th.first ? (rec > 1e6 ? `Scan done. ${fmt(rec)} you can free up.` : 'Scan done. Your library is tidy.') : found ? `Scan done. Found ${fmt(more)} more.` : 'Scan done. Up to date.';
+    thRingBox.setAttribute('aria-label', said);
+    thLive.textContent = said;
+    th.el.classList.add('done');
+    haptic(found ? [10, 60, 18] : 10);
+    th.hold = setTimeout(() => closeTheater(), th.quick ? 800 : 1600);
+  };
+  const openTheater = ({ before, first, quick }) => {
+    Object.assign(th, { open: true, finished: false, said: false, before, first, quick });
+    clearTimeout(th.hold);
+    th.from = document.activeElement;
+    buildRiver();
+    buildChips();
+    th.el.classList.remove('done', 'open');
+    thTitle.textContent = 'Scanning';
+    thStop.textContent = 'Stop scan';
+    thCap.textContent = 'found so far';
+    thCap.classList.remove('more');
+    thLive.textContent = '';
+    thq('[data-th-hide]').setAttribute('aria-label', 'Hide, the scan keeps going');
+    th.el.hidden = false;
+    void th.el.offsetWidth;
+    th.el.classList.add('open');
+    viewsEl.inert = true;
+    thq('[data-th-hide]').focus({ preventScroll: true });
+    paintTheater(scanAt);
+    if (!S.scanning) finishTheater();
+  };
+  const closeTheater = async () => {
+    if (!th.open) return;
+    th.open = false;
+    clearTimeout(th.hold);
+    th.el.classList.remove('open');
+    viewsEl.inert = false;
+    const back = th.from && th.from !== document.body && document.contains(th.from) && !th.el.contains(th.from) ? th.from : scanBtns.find(b => b.tagName === 'BUTTON');
+    back?.focus({ preventScroll: true });
+    await wait(420);
+    if (!th.open) th.el.hidden = true;
+  };
+  th.el.addEventListener('click', e => {
+    if (e.target.closest('[data-th-hide]')) { haptic(); closeTheater(); return }
+    if (e.target.closest('[data-th-stop]')) {
+      if (th.finished) { closeTheater(); return }
+      // Stop ends the scan and keeps the last results.
+      haptic();
+      th.said = true;
+      closeTheater();
+      finishScan();
+      return;
+    }
+    if (th.finished) closeTheater();
+  });
+  th.el.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); closeTheater() } });
 
   /* ======================================================================
      Navigation: zoom from a tile into a pile, back to Home
@@ -612,7 +803,7 @@
 
   // One request at a time; the newest one wins.
   let want = null, busy = false;
-  const goTo = target => { want = target; run() };
+  const goTo = target => { if (th.open) closeTheater(); want = target; run() };
   const run = async () => {
     if (busy) return;
     busy = true;
@@ -1142,6 +1333,7 @@
     await closeSheet(rangeSheet);
     if (id === S.range) return;
     rebuild(f, id);
+    firstScan = true;
     startScan(2200);
   });
 
@@ -1398,6 +1590,7 @@
   picker?.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) goTo(b.dataset.go) });
   document.getElementById('restart')?.addEventListener('click', async () => {
     want = null;
+    await closeTheater();
     if (alertBox.open) closeAlert(false);
     await closeSheet(doneSheet);
     await closeSheet(rangeSheet);
@@ -1408,6 +1601,7 @@
     for (const k of Object.keys(views)) if (k !== 'home') { views[k].remove(); delete views[k] }
     rangeSheet.w.querySelectorAll('[data-r]').forEach(x => x.setAttribute('aria-checked', String(x.dataset.r === 'all')));
     homeScroll.scrollTop = 0;
+    firstScan = true;
     startScan();
   });
 

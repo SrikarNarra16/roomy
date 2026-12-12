@@ -977,3 +977,90 @@ footer { border-top: .5px solid var(--line); padding-block: 40px 48px; font-size
 .isl .lr.big em { position: absolute; inset: 0; display: grid; place-items: center; font: 600 11px/1 var(--text); font-style: normal; color: var(--ink) }
 .plan .nm { flex-wrap: wrap; row-gap: 4px }
 .plan .tag { white-space: nowrap }
+
+/* Full-screen scan in the phone, like the app's ScanTheater */
+.theater { position: absolute; inset: 0; z-index: 55; overflow: hidden; background: var(--canvas); color: var(--ink);
+  opacity: 0; transform: scale(1.05); transition: opacity .4s var(--entrance), transform .5s var(--snappy) }
+.theater.open { opacity: 1; transform: none }
+.theater[hidden] { display: none }
+.th-glow { position: absolute; inset: 0; pointer-events: none; transition: opacity .6s;
+  background: radial-gradient(circle at 50% 54%, color-mix(in srgb, var(--mint) 17%, transparent), transparent 300px) }
+.theater.done .th-glow { opacity: .6 }
+.th-in { position: relative; height: 100%; display: flex; flex-direction: column; padding: 58px 16px 30px;
+  transform: scale(.96); transition: transform .55s var(--snappy) }
+.theater.open .th-in { transform: none }
+.th-gap { flex: 1 1 0; min-height: 10px }
+.th-top { display: flex; align-items: center; gap: 8px; flex: none }
+.th-top .mark { width: 22px; height: 22px; color: var(--ink) }
+.th-top .sp { flex: 1 }
+.th-top .i-circle svg { width: 18px; height: 18px }
+
+.th-river { position: relative; flex: none; display: flex; flex-direction: column; gap: 8px; margin: 0 -16px;
+  -webkit-mask: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); mask: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+  transition: opacity .6s }
+.theater.done .th-river { opacity: .35 }
+.th-river .rw { display: flex; width: max-content; animation: river-r 37s linear infinite }
+.th-river .rw.rev { animation-name: river-l; animation-duration: 25s }
+.th-river .rw.slow { animation-duration: 53s }
+.th-river .run { display: flex; gap: 8px; padding-right: 8px }
+.th-river .tl { width: 54px; height: 54px; flex: none; border-radius: 12px; overflow: hidden; background: var(--surface2) }
+.th-river .tl svg { width: 100%; height: 100%; display: block }
+.th-river .beam { position: absolute; top: 0; bottom: 0; left: 0; width: 90px; pointer-events: none; animation: beam 2.2s linear infinite;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--mint) 32%, transparent), transparent) }
+.th-river .beam::after { content: ""; position: absolute; top: 0; bottom: 0; left: 44px; width: 2px; background: color-mix(in srgb, var(--mint) 90%, transparent) }
+.theater.done .th-river .rw, .theater.done .th-river .beam { animation-play-state: paused }
+.theater.done .th-river .beam { opacity: 0; transition: opacity .3s }
+@keyframes river-r { from { transform: translateX(-50%) } to { transform: none } }
+@keyframes river-l { from { transform: none } to { transform: translateX(-50%) } }
+@keyframes beam { from { transform: translateX(-90px) } to { transform: translateX(393px) } }
+
+.th-ring { position: relative; flex: none; width: 210px; height: 210px; margin: 0 auto }
+.th-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible }
+.th-ring circle { fill: none }
+.th-ring .tr { stroke: var(--surface2); stroke-width: 12 }
+.th-ring .pg { stroke: var(--mint); stroke-width: 12; stroke-linecap: round; transition: stroke-dasharray .7s var(--entrance) }
+.th-ring .rp { stroke: var(--mint); stroke-width: 2; opacity: 0; transform-box: fill-box; transform-origin: center }
+.theater.done .th-ring .rp { animation: ripple .9s ease-out forwards }
+@keyframes ripple { from { opacity: .8; transform: none } to { opacity: 0; transform: scale(1.45) } }
+.th-ring .sweep { position: absolute; inset: 0; border-radius: 50%; transition: opacity .3s; animation: spin 1.4s linear infinite;
+  background: conic-gradient(from 0deg, transparent 0 76%, var(--mint) 100%);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 12px), #000 calc(100% - 11.5px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 12px), #000 calc(100% - 11.5px)) }
+.theater.done .th-ring .sweep { opacity: 0 }
+.th-mid { position: absolute; inset: 0 28px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center }
+.th-mid .w { font: 500 12px/16px var(--text); color: var(--muted) }
+.th-mid .ok { display: none; color: var(--mint) }
+.th-mid .ok svg { width: 24px; height: 24px; display: block }
+.theater.done .th-mid .w { display: none }
+.theater.done .th-mid .ok { display: block; animation: ok-pop .45s var(--spring) }
+.th-mid b { font: 600 34px/40px var(--text); letter-spacing: -.6px; font-variant-numeric: tabular-nums; white-space: nowrap }
+.th-mid .c { font: 400 12px/16px var(--text); color: var(--muted) }
+.th-mid .c.more { color: var(--accent); font-weight: 500 }
+
+.th-piles { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 10px }
+.chip { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 8px 10px; border-radius: 16px; background: var(--surface);
+  box-shadow: inset 0 0 0 .5px var(--line); transition: box-shadow .45s, transform .5s var(--spring) }
+.chip.lit { animation: chip-lit .6s var(--snappy) }
+@keyframes chip-lit { 0%, 60% { box-shadow: inset 0 0 0 1.5px var(--mint); transform: scale(1.035) } }
+.chip .ci { position: relative; width: 30px; height: 30px; flex: none; border-radius: 50%; overflow: hidden; background: var(--surface2); color: var(--muted); display: grid; place-items: center }
+.chip .ci > svg { width: 15px; height: 15px }
+.chip .cv { position: absolute; inset: 0; opacity: 0; transform: scale(1.7); transition: opacity .35s, transform .5s var(--spring) }
+.chip .cv svg { width: 100%; height: 100%; display: block }
+.chip.has .cv { opacity: 1; transform: none }
+.chip .ct { display: flex; flex-direction: column; min-width: 0; gap: 1px }
+.chip .nm { font: 500 13px/17px var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.chip .n { font: 400 12px/16px var(--text); color: var(--muted); font-variant-numeric: tabular-nums }
+.chip.has .n { color: var(--accent) }
+
+.th-foot { flex: none; display: flex; flex-direction: column; gap: 8px }
+.th-foot .pbar { height: 5px; border-radius: 3px }
+.th-stop { height: 44px; border: 0; background: none; color: var(--muted); font: 600 15px/20px var(--text); letter-spacing: -.015em }
+.theater.done .th-stop { color: var(--ink) }
+
+@media (prefers-reduced-motion: reduce) {
+  .theater, .th-in, .theater.open .th-in { transform: none }
+  .th-river .rw, .th-ring .sweep, .chip.lit, .theater.done .th-mid .ok { animation: none }
+  .th-river .beam, .th-ring .rp { display: none }
+  .th-ring .sweep { opacity: 0 }
+  .chip .cv { transform: none }
+}
