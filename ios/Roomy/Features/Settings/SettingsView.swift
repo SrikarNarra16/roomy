@@ -43,8 +43,11 @@ struct SettingsView: View {
                         Button { showPaywall = true } label: {
                             SettingsRow(icon: "sparkles", title: "Get Roomy Pro", chevron: true)
                         }
-                        LabeledContent("Free smart picks left today", value: "\(model.remaining(.smartGroup))")
-                        LabeledContent("Free compressions left today", value: "\(model.remaining(.compression))")
+                        if let trial = model.store.freeTrialLength {
+                            LabeledContent("Free trial", value: trial)
+                        }
+                        Text("Scanning, your piles and the storage view are free. Clearing photos, compressing videos and making stills are part of Roomy Pro.")
+                            .font(.footnote).foregroundStyle(Color.roomyMuted)
                     }
                     Button("Restore purchases") { Task { await model.store.restore() } }
                 }

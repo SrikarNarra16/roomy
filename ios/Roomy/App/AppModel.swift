@@ -43,7 +43,6 @@ final class AppModel {
 
     let store = Store()
 
-    @ObservationIgnored private var quota: QuotaState
     @ObservationIgnored private var lastCleanDay: String
     @ObservationIgnored private var scanTask: Task<Void, Never>?
     @ObservationIgnored private var scanWorker: Task<ScanResult, Never>?
@@ -65,7 +64,7 @@ final class AppModel {
 
     private enum Keys {
         static let onboarded = "onboarded", haptics = "haptics", cloud = "cloudProvider", keep = "keepForever"
-        static let quota = "quota", freed = "totalFreed", streak = "streak", lastClean = "lastCleanDay"
+        static let freed = "totalFreed", streak = "streak", lastClean = "lastCleanDay"
         static let reviewed = "reviewedToday", reviewedDay = "reviewedDay", range = "scanRange"
         static let freedLog = "freedLog"
     }
@@ -88,11 +87,6 @@ final class AppModel {
         lastCleanDay = defaults.string(forKey: Keys.lastClean) ?? ""
         let today = Self.dayString(Date())
         reviewedToday = defaults.string(forKey: Keys.reviewedDay) == today ? defaults.integer(forKey: Keys.reviewed) : 0
-        if let data = defaults.data(forKey: Keys.quota), let q = try? JSONDecoder().decode(QuotaState.self, from: data) {
-            quota = q
-        } else {
-            quota = QuotaState(day: today)
-        }
         refreshAccess()
         startWatching()
     }
@@ -414,24 +408,12 @@ final class AppModel {
         if var item = result.items[id] { item.isFavorite = false; result.items[id] = item }
     }
 
-    // MARK: - Free allowance
+    // MARK: - Free scan, paid clean
 
     var isPro: Bool { store.isPro }
 
-    func remaining(_ feature: Quota.Feature) -> Int {
-        Quota.remaining(quota, today: Self.dayString(Date()), feature: feature, isPro: isPro)
-    }
-
-    /// Uses up part of today's free allowance. Returns false when there isn't enough left.
-    func consume(_ feature: Quota.Feature, count: Int = 1) -> Bool {
-        guard count > 0 else { return true }
-        guard let next = Quota.consume(quota, today: Self.dayString(Date()), feature: feature, count: count, isPro: isPro) else {
-            return false
-        }
-        quota = next
-        if let data = try? JSONEncoder().encode(next) { defaults.set(data, forKey: Keys.quota) }
-        return true
-    }
+    /// Clearing (deleting, compressing, making stills) needs Pro or its free trial. Scanning never does.
+    var canClear: Bool { Tier.allows(.clear, plan: store.plan) }
 
     // MARK: - Widgets
 

@@ -8,11 +8,10 @@ struct GroupReviewView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var page = 0
     @State private var selected: Set<String> = []
-    @State private var autoGroups: Set<String> = []
     @State private var preview: PreviewID?
     @State private var done: FreedSummary?
     @State private var busy = false
-    @State private var showPaywall = false
+    @State private var gate: PendingClear?
 
     private static let pageLimit = 50
 
@@ -40,16 +39,6 @@ struct GroupReviewView: View {
             LazyVStack(alignment: .leading, spacing: Spacing.m) {
                 Text("Roomy keeps the sharpest, best-looking shot in each set and never touches favourites. Tap any photo to change what's kept. Hold to look closer.")
                     .font(.subheadline).foregroundStyle(Color.roomyMuted)
-                if autoGroups.count < pageGroups.count && !model.isPro {
-                    Card {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("Free smart picks used for today").font(.roomyHeadline)
-                            Text("Sets without marks are ready for you to pick by hand. Roomy Pro picks every set for you.")
-                                .font(.subheadline).foregroundStyle(Color.roomyMuted)
-                            Button("See Roomy Pro") { showPaywall = true }.font(.subheadline.weight(.semibold))
-                        }
-                    }
-                }
                 // One set per row on a phone, two or three side by side on iPad and in landscape.
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: sizeClass == .regular ? 360 : 300), spacing: Spacing.m, alignment: .top)],
                           spacing: Spacing.m) {
@@ -77,8 +66,15 @@ struct GroupReviewView: View {
         .navigationTitle("Look-alikes")
         .navigationBarTitleDisplayMode(.large)
         .safeAreaInset(edge: .bottom) {
-            ConfirmBar(count: selected.count, bytes: model.bytes(of: selected), busy: busy) {
-                Task { await deleteMarked() }
+            ConfirmBar(count: selected.count, bytes: model.bytes(of: selected), busy: busy, locked: !model.canClear) {
+                let ids = Array(selected)
+                let reason = "Clear \(ids.count) extra \(ids.count == 1 ? "shot" : "shots") and free \(Format.bytes(model.bytes(of: ids)))."
+                if model.canClear {
+                    Task { await deleteMarked(ids) }
+                } else {
+                    Haptics.tick()
+                    gate = PendingClear(reason: reason) { Task { await deleteMarked(ids) } }
+                }
             }
         }
         .overlay {
@@ -93,29 +89,22 @@ struct GroupReviewView: View {
         }
         .sheet(item: $preview) { MediaPreview(id: $0.id) }
         .sheet(item: $done) { DoneView(freed: $0.bytes, count: $0.count) }
-        .sheet(isPresented: $showPaywall) { PaywallView() }
+        .clearGate($gate)
         .onAppear(perform: loadPage)
         .onChange(of: page) { _, _ in loadPage() }
         .onChange(of: model.result.groups.count) { old, _ in if old == 0 { loadPage() } }
-        // Someone who just got Roomy Pro gets every set picked straight away.
-        .onChange(of: model.isPro) { old, pro in if pro && !old { loadPage() } }
     }
 
+    /// Roomy marks every extra shot on the page; the best one in each set stays unmarked.
     private func loadPage() {
-        let free = model.remaining(.smartGroup)
-        let auto = pageGroups.prefix(free)
-        autoGroups = Set(auto.map(\.id))
-        selected = Set(auto.flatMap(\.deleteIds))
+        selected = Set(pageGroups.flatMap(\.deleteIds))
     }
 
-    private func deleteMarked() async {
+    private func deleteMarked(_ ids: [String]) async {
+        guard model.canClear else { return }
         busy = true
         defer { busy = false }
-        let ids = Array(selected)
-        // Count the sets Roomy picked before deleting, while they're still on the page.
-        let used = pageGroups.filter { autoGroups.contains($0.id) }.count
         guard let freed = await model.delete(ids) else { return }
-        _ = model.consume(.smartGroup, count: min(used, model.remaining(.smartGroup)))
         if page >= pages.count { page = max(0, pages.count - 1) }
         loadPage()
         done = FreedSummary(bytes: freed, count: ids.count)

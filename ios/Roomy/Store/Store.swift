@@ -74,6 +74,22 @@ final class Store {
 
     func product(_ id: String) -> Product? { products.first { $0.id == id } }
 
+    /// How long the yearly plan's free trial is ("7 days", "1 month"), when this person can still start it.
+    /// Nil when the App Store has no free trial for them, so nothing promises one that isn't there.
+    var freeTrialLength: String? {
+        guard introEligible, plan == nil,
+              let offer = product(Store.yearly)?.subscription?.introductoryOffer,
+              offer.paymentMode == .freeTrial else { return nil }
+        let n = offer.period.value * offer.periodCount
+        switch offer.period.unit {
+        case .day: return n == 1 ? "1 day" : "\(n) days"
+        case .week: return "\(n * 7) days"
+        case .month: return n == 1 ? "1 month" : "\(n) months"
+        case .year: return n == 1 ? "1 year" : "\(n) years"
+        @unknown default: return nil
+        }
+    }
+
     /// Works out access from the App Store's record. Safe to call often; it also runs when the app comes back.
     func refresh() async {
         var records: [EntitlementRecord] = []

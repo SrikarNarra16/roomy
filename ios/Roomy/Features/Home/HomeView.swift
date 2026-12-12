@@ -236,8 +236,8 @@ struct HomeView: View {
                     if !model.isPro {
                         Card(padding: 0) {
                             RowLink(systemImage: "plus.circle", title: "Roomy Pro",
-                                    subtitle: "\(model.remaining(.smartGroup)) of \(Quota.freeSmartGroupsPerDay) free smart picks left today",
-                                    trailing: "See plans") { showPaywall = true }
+                                    subtitle: proSubtitle,
+                                    trailing: model.store.freeTrialLength == nil ? "See plans" : "Try free") { showPaywall = true }
                         }
                         .staggered(7, visible: $appeared)
                     }
@@ -258,6 +258,12 @@ struct HomeView: View {
     }
 
     private var year: Int { Calendar.current.component(.year, from: Date()) }
+
+    /// Scanning is free; Pro clears. Mentions the free trial only when the App Store offers one to this person.
+    private var proSubtitle: String {
+        if let trial = model.store.freeTrialLength { return "Clear what Roomy finds. Free for \(trial), then yearly." }
+        return "Scanning is free. Pro clears what Roomy finds."
+    }
 
     /// How much of the library the last scan covered, for the line under the big number.
     private var scannedLine: String {

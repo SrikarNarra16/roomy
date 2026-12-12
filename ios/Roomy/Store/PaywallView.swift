@@ -9,8 +9,9 @@ enum AppLinks {
     static let support = URL(string: "https://srikarnarra16.github.io/roomy/")!
 }
 
-/// An honest paywall: prices straight from the App Store in the person's own currency, a visible close button,
-/// no weekly plans, and it never blocks deleting. People who already have Pro see their plan and can switch.
+/// An honest paywall: prices straight from the App Store in the person's own currency, a visible close button
+/// and no weekly plans. Scanning stays free; Pro is for clearing what Roomy finds. People who already have Pro
+/// see their plan and can switch.
 struct PaywallView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -21,8 +22,11 @@ struct PaywallView: View {
     /// Set when the paywall is the last step of the first-launch introduction rather than a sheet.
     /// It then has no close button at the top, and a "Not now" button under the plans instead.
     private let onClose: (() -> Void)?
+    /// What the person was about to do, like "Clear 24 screenshots and free 1.2 GB", shown under the title.
+    private let reason: String?
 
-    init(onClose: (() -> Void)? = nil) {
+    init(reason: String? = nil, onClose: (() -> Void)? = nil) {
+        self.reason = reason
         self.onClose = onClose
     }
 
@@ -52,10 +56,10 @@ struct PaywallView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
 
                 VStack(alignment: .leading, spacing: Spacing.m) {
-                    Feature(text: "Unlimited smart picks for look-alikes, bursts, blurry shots and expired screenshots")
-                    Feature(text: "Unlimited video compression and Live Photo to still")
+                    Feature(text: "Clear everything Roomy finds, as often as you like")
+                    Feature(text: "Compress big videos and turn Live Photos into stills")
                     Feature(text: "Share with up to 5 family members on the yearly and lifetime plans")
-                    Feature(text: "Deleting by hand stays free forever")
+                    Feature(text: "Scanning, your piles and the storage view stay free")
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.vertical, Spacing.m)
@@ -160,7 +164,10 @@ struct PaywallView: View {
     // MARK: - Text
 
     private var subtitle: String {
-        guard let plan = store.plan else { return "Let Roomy do the picking, every day, with no limits." }
+        guard let plan = store.plan else {
+            if let reason { return reason }
+            return "Roomy finds the room for free. Pro clears it, with no limits."
+        }
         if plan == .lifetime { return store.isFamilyShared ? "Your family shares Roomy Pro for life with you." : "You own Roomy Pro for life. Thank you." }
         return "You have Roomy Pro \(plan.name). You can switch plans here."
     }

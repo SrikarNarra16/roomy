@@ -12,7 +12,7 @@ struct PileReviewView: View {
     @State private var preview: PreviewID?
     @State private var done: FreedSummary?
     @State private var busy = false
-    @State private var showPaywall = false
+    @State private var gate: PendingClear?
     @State private var errorText: String?
 
     private static let batch = 50
@@ -27,7 +27,6 @@ struct PileReviewView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.m) {
                 Text(explainer).font(.subheadline).foregroundStyle(Color.roomyMuted)
-                if isSmart && !autoPicked && !model.isPro { FreeLimitNote { showPaywall = true } }
                 if kind == .expiredScreenshots { ExpiredLegend(ids: pageIds) }
                 grid
                 if pageCount > 1 { pager }
@@ -52,15 +51,13 @@ struct PileReviewView: View {
         .overlay { if allIds.isEmpty { ContentUnavailableView("All clear", systemImage: "checkmark.circle", description: Text("Nothing left in this pile.")) } }
         .sheet(item: $preview) { MediaPreview(id: $0.id) }
         .sheet(item: $done) { DoneView(freed: $0.bytes, count: $0.count) }
-        .sheet(isPresented: $showPaywall) { PaywallView() }
+        .clearGate($gate)
         .alert("Couldn't finish", isPresented: Binding(get: { errorText != nil }, set: { if !$0 { errorText = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(errorText ?? "") }
         .onAppear(perform: loadPage)
         .onChange(of: page) { _, _ in loadPage() }
         .onChange(of: model.pile(kind)?.itemIds.count ?? 0) { old, _ in if old == 0 { loadPage() } }
-        // Someone who just got Roomy Pro gets the smart picks straight away, unless they've started picking.
-        .onChange(of: model.isPro) { old, pro in if pro && !old && isSmart && !autoPicked && selected.isEmpty { loadPage() } }
     }
 
     private var grid: some View {
@@ -96,11 +93,18 @@ struct PileReviewView: View {
     private var bottomBar: some View {
         let marked = selected.intersection(allIds)
         var shrinkAction: (() -> Void)?
-        if shrinks { shrinkAction = { Task { await shrink(Array(marked)) } } }
-        return ConfirmBar(count: marked.count, bytes: model.bytes(of: marked), busy: busy,
+        let ids = Array(marked)
+        if shrinks {
+            shrinkAction = {
+                guardClear(shrinkReason(ids)) { Task { await shrink(ids) } }
+            }
+        }
+        return ConfirmBar(count: marked.count, bytes: model.bytes(of: marked), busy: busy, locked: !model.canClear,
                           secondaryTitle: shrinks ? (kind == .largeVideos ? "Compress" : "Make stills") : nil,
                           secondaryAction: shrinkAction) {
-            Task { await deleteMarked(Array(marked)) }
+            guardClear("Clear \(ids.count) \(kind.noun(ids.count)) and free \(Format.bytes(model.bytes(of: ids))).") {
+                Task { await deleteMarked(ids) }
+            }
         }
     }
 
@@ -108,8 +112,21 @@ struct PileReviewView: View {
 
     private func loadPage() {
         selected = []
-        autoPicked = isSmart && model.remaining(.smartGroup) > 0
+        autoPicked = isSmart
         if autoPicked { selected = Set(pageIds) }
+    }
+
+    /// Clears straight away with Pro; otherwise shows the plans and carries on if the person starts Pro.
+    private func guardClear(_ reason: String, _ action: @escaping () -> Void) {
+        if model.canClear { action() } else { Haptics.tick(); gate = PendingClear(reason: reason, action: action) }
+    }
+
+    private func shrinkReason(_ ids: [String]) -> String {
+        if kind == .largeVideos {
+            let saving = ids.reduce(Int64(0)) { $0 + ScanResult.saving(of: model.result.items[$1], in: .largeVideos) }
+            return "Compress \(ids.count) \(ids.count == 1 ? "video" : "videos") and save about \(Format.bytes(saving))."
+        }
+        return "Turn \(ids.count) Live \(ids.count == 1 ? "Photo" : "Photos") into stills and keep every photo."
     }
 
     private func toggle(_ id: String) {
@@ -119,25 +136,14 @@ struct PileReviewView: View {
     private func deleteMarked(_ ids: [String]) async {
         busy = true
         defer { busy = false }
-        guard let freed = await model.delete(ids) else { return }
-        if autoPicked { _ = model.consume(.smartGroup) }
+        guard model.canClear, let freed = await model.delete(ids) else { return }
         selected = []
         if page >= pageCount { page = max(0, pageCount - 1) } else { loadPage() }
         done = FreedSummary(bytes: freed, count: ids.count)
     }
 
     private func shrink(_ ids: [String]) async {
-        guard !ids.isEmpty else { return }
-        // Videos count one each; a batch of Live Photos counts as one. Check first, charge only for what worked.
-        let needed = kind == .largeVideos ? ids.count : 1
-        if model.remaining(.compression) < needed {
-            if kind == .largeVideos, model.remaining(.compression) > 0 {
-                errorText = "You have \(model.remaining(.compression)) free compressions left today. Pick that many videos, or get Roomy Pro for no limit."
-            } else {
-                showPaywall = true
-            }
-            return
-        }
+        guard !ids.isEmpty, model.canClear else { return }
         busy = true
         defer { busy = false }
         var saved: Int64 = 0
@@ -168,7 +174,6 @@ struct PileReviewView: View {
             }
         }
         if !removed.isEmpty {
-            _ = model.consume(.compression, count: kind == .largeVideos ? removed.count : 1)
             model.recordReplacement(removed: removed, saved: saved)
             selected.subtract(removed)
             done = FreedSummary(bytes: saved, count: removed.count)
@@ -194,25 +199,6 @@ struct PileReviewView: View {
 }
 
 struct PreviewID: Identifiable { let id: String }
-
-private struct FreeLimitNote: View {
-    let action: () -> Void
-    var body: some View {
-        Card {
-            HStack(alignment: .top, spacing: Spacing.m) {
-                IconTile(systemImage: "sparkles")
-                VStack(alignment: .leading, spacing: Spacing.xs) {
-                    Text("You've used today's free smart picks").font(.roomyHeadline).foregroundStyle(Color.roomyInk)
-                    Text("You can still pick by hand. Roomy Pro picks for you with no daily limit.")
-                        .font(.subheadline).foregroundStyle(Color.roomyMuted)
-                    Button("See Roomy Pro", action: action)
-                        .font(.subheadline.weight(.semibold)).foregroundStyle(Color.roomyLink)
-                        .padding(.top, Spacing.xs)
-                }
-            }
-        }
-    }
-}
 
 private struct ExpiredLegend: View {
     @Environment(AppModel.self) private var model

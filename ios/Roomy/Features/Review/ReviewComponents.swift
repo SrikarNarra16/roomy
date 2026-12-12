@@ -197,6 +197,8 @@ struct ConfirmBar: View {
     let bytes: Int64
     var title = "Delete"
     var busy = false
+    /// No Pro yet: the buttons still work and open the plans, and the caption says clearing is part of Pro.
+    var locked = false
     var secondaryTitle: String?
     var secondaryAction: (() -> Void)?
     let action: () -> Void
@@ -212,9 +214,17 @@ struct ConfirmBar: View {
                 Text(count == 0 ? "Nothing selected" : "\(count) selected")
                     .font(.roomyHeadline).foregroundStyle(Color.roomyInk)
                     .contentTransition(.numericText(value: Double(count)))
-                Text(count == 0 ? "Tap photos to select them" : "\(Format.bytes(bytes)) · kept in Recently Deleted for 30 days")
-                    .font(.caption).foregroundStyle(Color.roomyMuted)
-                    .lineLimit(2)
+                Group {
+                    if count == 0 {
+                        Text("Tap photos to select them")
+                    } else if locked {
+                        Text("\(Format.bytes(bytes)) · \(Image(systemName: "lock.fill")) clearing is part of Roomy Pro")
+                    } else {
+                        Text("\(Format.bytes(bytes)) · kept in Recently Deleted for 30 days")
+                    }
+                }
+                .font(.caption).foregroundStyle(Color.roomyMuted)
+                .lineLimit(2)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .animation(.roomySnappy, value: count)

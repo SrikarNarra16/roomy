@@ -301,6 +301,7 @@ private struct MarkedReview: View {
     let onDeleted: (Int64, Int) -> Void
     @State private var selected: Set<String> = []
     @State private var busy = false
+    @State private var gate: PendingClear?
 
     var body: some View {
         NavigationStack {
@@ -319,21 +320,35 @@ private struct MarkedReview: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarLeading) { Button("Back") { dismiss() } } }
             .safeAreaInset(edge: .bottom) {
-                ConfirmBar(count: selected.count, bytes: model.bytes(of: selected), busy: busy) {
-                    Task {
-                        busy = true
-                        let chosen = Array(selected)
-                        if let freed = await model.delete(chosen) {
-                            ids.removeAll { selected.contains($0) }
-                            dismiss()
-                            onDeleted(freed, chosen.count)
+                ConfirmBar(count: selected.count, bytes: model.bytes(of: selected), busy: busy, locked: !model.canClear) {
+                    let chosen = Array(selected)
+                    if model.canClear {
+                        clear(chosen)
+                    } else {
+                        Haptics.tick()
+                        gate = PendingClear(reason: "Clear the \(chosen.count) \(chosen.count == 1 ? "photo" : "photos") you marked and free \(Format.bytes(model.bytes(of: chosen))).") {
+                            clear(chosen)
                         }
-                        busy = false
                     }
                 }
             }
         }
+        .clearGate($gate)
         .onAppear { selected = Set(ids) }
+    }
+
+    private func clear(_ chosen: [String]) {
+        guard model.canClear else { return }
+        Task {
+            busy = true
+            if let freed = await model.delete(chosen) {
+                ids.removeAll { chosen.contains($0) }
+                selected.subtract(chosen)
+                dismiss()
+                onDeleted(freed, chosen.count)
+            }
+            busy = false
+        }
     }
 }
 

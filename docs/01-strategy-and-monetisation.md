@@ -38,11 +38,11 @@ Chosen by Srikar on 2026-12-11 for biggest audience + easiest build.
 |---|---|---|
 | Price (India) | ₹0 | ₹99/mo · ₹499/yr (7-day trial) · ₹999 lifetime |
 | Price (US) | $0 | $4.99/mo · $19.99/yr (7-day trial) · $39.99 lifetime |
-| Full scan + storage breakdown | yes | yes |
-| Swipe review (all photos, On This Day) | unlimited | unlimited |
-| Manual delete (no wait timers, never paywalled) | unlimited | unlimited |
-| Smart cleanup (similar/duplicates with best-shot pick, blurry, bursts, video look-alikes, expired screenshots) | 20 groups/day | unlimited |
-| Video compression, Live Photo → still | 3 / day | unlimited |
+| Full scan + storage view | yes | yes |
+| Smart piles and best-shot picks (see everything Roomy found) | yes | yes |
+| Swipe review (all photos, On This Day) | yes | yes |
+| Clearing: delete from piles, look-alikes and the deck | – | unlimited |
+| Video compression, Live Photo → still | – | unlimited |
 | Storage Recap share card, streaks, widget | yes | yes + themes |
 | Alternate app icons, themes | – | yes |
 | Family Sharing (up to 6) | – | yearly + lifetime |
@@ -61,7 +61,12 @@ than 3-day ones (appsops.store). India launch intro offer: first year ₹299. No
 
 Roomy answers each: no weekly plans, no timers, review in groups of ≤50 with full photo/video preview,
 system delete dialog (Recently Deleted keeps 30 days), no vault/charging/speed-test gimmicks.
-Paywall shown after the first scan ("You can free 8.4 GB"), with a clear close button; never blocks deleting.
+**Free scan, paid clean (decided 12 Dec 2026).** Anyone can install, scan, see the storage view and every pile,
+and mark photos. Clearing needs Pro or the yearly plan's 7-day free trial. Because "paywalled delete after a free
+scan" is a known complaint, Roomy keeps it honest: the scan and its numbers are real and fully free, the plans
+open only when someone taps to clear (with what they were clearing, like "Clear 24 screenshots and free 1.2 GB"),
+there's always a clear close button, no timers or scare copy, and if they start the trial the clear carries on
+by itself with iOS's own delete prompt. The plans also show once at the end of the introduction, with "Not now".
 
 ## Illustrative numbers (not a forecast)
 At 30k downloads/month, 4% paying, ~$15 net per payer-year ≈ $18k/yr run-rate gained each month of cohorts.
