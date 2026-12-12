@@ -72,7 +72,7 @@ enum InfoPage: String, Identifiable, CaseIterable {
                     "Suggestions are made by software and can be wrong. Please look before you confirm.",
                 ]),
                 Block(heading: "Roomy Pro", body: [
-                    "Roomy Pro is available monthly, yearly, or as a one-time lifetime purchase. Subscriptions renew automatically unless you cancel at least 24 hours before the end of the current period.",
+                    "Roomy Pro is available monthly, yearly, or as a one-time lifetime purchase, for one person. Roomy Family is the same Pro yearly or as a one-time purchase, shared with up to 6 people through Apple's Family Sharing. Subscriptions renew automatically unless you cancel at least 24 hours before the end of the current period.",
                     "Payment is charged to your Apple Account. You can manage or cancel your subscription in Settings > your name > Subscriptions. A free trial, if offered, ends when you buy a subscription.",
                     "Deleting photos by hand is free and always will be.",
                 ]),

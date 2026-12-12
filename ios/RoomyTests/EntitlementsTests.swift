@@ -45,9 +45,29 @@ final class EntitlementsTests: XCTestCase {
     }
 
     func testFamilySharedStillUnlocks() {
-        let best = Entitlements.best([record(Store.lifetime, family: true)], plans: plans)
+        for id in [Store.familyYearly, Store.familyLifetime] {
+            let best = Entitlements.best([record(id, family: true)], plans: plans)
+            XCTAssertEqual(best?.plan, plans[id])
+            XCTAssertEqual(best?.record.familyShared, true)
+        }
+    }
+
+    func testFamilyPlansKnown() {
+        XCTAssertEqual(Entitlements.best([record(Store.familyYearly)], plans: plans)?.plan, .familyYearly)
+        XCTAssertEqual(Entitlements.best([record(Store.familyLifetime)], plans: plans)?.plan, .familyLifetime)
+    }
+
+    func testPlanOrder() {
+        // Paid once beats a subscription, and Family beats Pro of the same kind.
+        XCTAssertEqual(ProPlan.allCases.sorted(), [.monthly, .yearly, .familyYearly, .lifetime, .familyLifetime])
+        let best = Entitlements.best([record(Store.familyYearly, tx: 1), record(Store.lifetime, tx: 2)], plans: plans)
         XCTAssertEqual(best?.plan, .lifetime)
-        XCTAssertEqual(best?.record.familyShared, true)
+    }
+
+    func testOnlyFamilyPlansAreFamily() {
+        XCTAssertEqual(ProPlan.allCases.filter(\.isFamily), [.familyYearly, .familyLifetime])
+        XCTAssertEqual(ProPlan.allCases.filter(\.isLifetime), [.lifetime, .familyLifetime])
+        XCTAssertEqual(ProPlan.familySize, 6)
     }
 
     func testUnknownProductsIgnored() {

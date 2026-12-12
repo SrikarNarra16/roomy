@@ -22,7 +22,8 @@ with room made + Recap card.
 6. **Recap**: share card (room made, photos reviewed, streak); no personal photos on the card by default.
 7. **Pro** (free scan, paid clean): scanning, the storage view, piles, smart picks and the swipe deck are free,
    and so is the first 1 GB of cleaning (once per person, kept across reinstalls). After that, deleting,
-   compressing and making stills need Pro or the yearly plan's free trial. A clear bigger than what's left opens
+   compressing and making stills need Pro or a yearly plan's 7-day free trial. Pro is for one person;
+   Family is the same Pro shared with up to 6 people (yearly or paid once). A clear bigger than what's left opens
    the plans with what was being cleared and how much free cleaning is left, offers to clear just what fits, and
    carries on after purchase. Restore purchases, redeem code,
    manage subscription link. Rules in `ios/Roomy/Store/Tier.swift`, tested in `TierTests`.

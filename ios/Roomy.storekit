@@ -1,61 +1,120 @@
 {
-  "identifier" : "6B1E2A10",
-  "nonRenewingSubscriptions" : [ ],
-  "products" : [
+  "identifier": "6B1E2A10",
+  "nonRenewingSubscriptions": [],
+  "products": [
     {
-      "displayPrice" : "39.99",
-      "familyShareable" : true,
-      "internalID" : "6B1E2A11",
-      "localizations" : [
-        { "description" : "Roomy Pro, paid once, yours to keep.", "displayName" : "Roomy Pro Lifetime", "locale" : "en_US" }
+      "displayPrice": "39.99",
+      "familyShareable": false,
+      "internalID": "6B1E2A11",
+      "localizations": [
+        {
+          "description": "Roomy Pro for one person, paid once.",
+          "displayName": "Roomy Pro Lifetime",
+          "locale": "en_US"
+        }
       ],
-      "productID" : "com.srikarnarra.roomy.pro.lifetime",
-      "referenceName" : "Roomy Pro Lifetime",
-      "type" : "NonConsumable"
+      "productID": "com.srikarnarra.roomy.pro.lifetime",
+      "referenceName": "Roomy Pro Lifetime",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "59.99",
+      "familyShareable": true,
+      "internalID": "6B1E2A12",
+      "localizations": [
+        {
+          "description": "Roomy Pro for up to 6 people, paid once.",
+          "displayName": "Roomy Family Lifetime",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "com.srikarnarra.roomy.family.lifetime",
+      "referenceName": "Roomy Family Lifetime",
+      "type": "NonConsumable"
     }
   ],
-  "settings" : { },
-  "subscriptionGroups" : [
+  "settings": {},
+  "subscriptionGroups": [
     {
-      "id" : "6B1E2A20",
-      "localizations" : [ ],
-      "name" : "Roomy Pro",
-      "subscriptions" : [
+      "id": "6B1E2A20",
+      "localizations": [],
+      "name": "Roomy Pro",
+      "subscriptions": [
         {
-          "adHocOffers" : [ ],
-          "codeOffers" : [ ],
-          "displayPrice" : "19.99",
-          "familyShareable" : true,
-          "groupNumber" : 1,
-          "internalID" : "6B1E2A21",
-          "introductoryOffer" : { "internalID" : "6B1E2A22", "paymentMode" : "free", "subscriptionPeriod" : "P1W" },
-          "localizations" : [
-            { "description" : "Unlimited smart picks and compression, billed yearly.", "displayName" : "Roomy Pro Yearly", "locale" : "en_US" }
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "29.99",
+          "familyShareable": true,
+          "groupNumber": 1,
+          "internalID": "6B1E2A24",
+          "introductoryOffer": {
+            "internalID": "6B1E2A25",
+            "paymentMode": "free",
+            "subscriptionPeriod": "P1W"
+          },
+          "localizations": [
+            {
+              "description": "Roomy Pro for up to 6 people, billed yearly.",
+              "displayName": "Roomy Family Yearly",
+              "locale": "en_US"
+            }
           ],
-          "productID" : "com.srikarnarra.roomy.pro.yearly",
-          "recurringSubscriptionPeriod" : "P1Y",
-          "referenceName" : "Roomy Pro Yearly",
-          "subscriptionGroupID" : "6B1E2A20",
-          "type" : "RecurringSubscription"
+          "productID": "com.srikarnarra.roomy.family.yearly",
+          "recurringSubscriptionPeriod": "P1Y",
+          "referenceName": "Roomy Family Yearly",
+          "subscriptionGroupID": "6B1E2A20",
+          "type": "RecurringSubscription"
         },
         {
-          "adHocOffers" : [ ],
-          "codeOffers" : [ ],
-          "displayPrice" : "4.99",
-          "familyShareable" : false,
-          "groupNumber" : 2,
-          "internalID" : "6B1E2A23",
-          "localizations" : [
-            { "description" : "Unlimited smart picks and compression, billed monthly.", "displayName" : "Roomy Pro Monthly", "locale" : "en_US" }
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "19.99",
+          "familyShareable": false,
+          "groupNumber": 2,
+          "internalID": "6B1E2A21",
+          "introductoryOffer": {
+            "internalID": "6B1E2A22",
+            "paymentMode": "free",
+            "subscriptionPeriod": "P1W"
+          },
+          "localizations": [
+            {
+              "description": "Roomy Pro for one person, billed yearly.",
+              "displayName": "Roomy Pro Yearly",
+              "locale": "en_US"
+            }
           ],
-          "productID" : "com.srikarnarra.roomy.pro.monthly",
-          "recurringSubscriptionPeriod" : "P1M",
-          "referenceName" : "Roomy Pro Monthly",
-          "subscriptionGroupID" : "6B1E2A20",
-          "type" : "RecurringSubscription"
+          "productID": "com.srikarnarra.roomy.pro.yearly",
+          "recurringSubscriptionPeriod": "P1Y",
+          "referenceName": "Roomy Pro Yearly",
+          "subscriptionGroupID": "6B1E2A20",
+          "type": "RecurringSubscription"
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "4.99",
+          "familyShareable": false,
+          "groupNumber": 3,
+          "internalID": "6B1E2A23",
+          "localizations": [
+            {
+              "description": "Roomy Pro for one person, billed monthly.",
+              "displayName": "Roomy Pro Monthly",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "com.srikarnarra.roomy.pro.monthly",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Roomy Pro Monthly",
+          "subscriptionGroupID": "6B1E2A20",
+          "type": "RecurringSubscription"
         }
       ]
     }
   ],
-  "version" : { "major" : 3, "minor" : 0 }
+  "version": {
+    "major": 3,
+    "minor": 0
+  }
 }

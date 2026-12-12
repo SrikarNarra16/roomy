@@ -10,8 +10,14 @@ final class Store {
     nonisolated static let yearly = "com.srikarnarra.roomy.pro.yearly"
     nonisolated static let monthly = "com.srikarnarra.roomy.pro.monthly"
     nonisolated static let lifetime = "com.srikarnarra.roomy.pro.lifetime"
-    nonisolated static let productIds = [yearly, monthly, lifetime]
-    nonisolated static let plans: [String: ProPlan] = [monthly: .monthly, yearly: .yearly, lifetime: .lifetime]
+    /// Family plans: the same Pro, shared with up to 6 people. Pro plans above are for one person only.
+    nonisolated static let familyYearly = "com.srikarnarra.roomy.family.yearly"
+    nonisolated static let familyLifetime = "com.srikarnarra.roomy.family.lifetime"
+    nonisolated static let productIds = [yearly, monthly, lifetime, familyYearly, familyLifetime]
+    nonisolated static let plans: [String: ProPlan] = [
+        monthly: .monthly, yearly: .yearly, lifetime: .lifetime,
+        familyYearly: .familyYearly, familyLifetime: .familyLifetime,
+    ]
 
     enum LoadState: Equatable { case loading, loaded, failed }
 
@@ -35,9 +41,9 @@ final class Store {
     private(set) var renewsOn: Date?
     /// The transaction behind the current plan, for a refund request.
     private(set) var activeTransactionID: UInt64?
-    /// True while this person has a monthly or yearly subscription that will renew, which matters when they
-    /// also buy Lifetime: Apple doesn't cancel the subscription for them.
-    var hasRenewingSubscription: Bool { (plan == .monthly || plan == .yearly || pendingPlan != nil) && willAutoRenew && !isFamilyShared }
+    /// True while this person has a subscription of their own that will renew, which matters when they also
+    /// buy a Lifetime plan: Apple doesn't cancel the subscription for them.
+    var hasRenewingSubscription: Bool { (plan?.renews == true || pendingPlan != nil) && willAutoRenew && !isFamilyShared }
     var isPurchasing = false
     var message: String?
 
@@ -74,7 +80,8 @@ final class Store {
 
     func product(_ id: String) -> Product? { products.first { $0.id == id } }
 
-    /// How long the yearly plan's free trial is ("7 days", "1 month"), when this person can still start it.
+    /// How long the yearly plans' free trial is ("7 days", "1 month"), when this person can still start it.
+    /// Pro Yearly and Family Yearly share one subscription group, so one trial per person covers both.
     /// Nil when the App Store has no free trial for them, so nothing promises one that isn't there.
     var freeTrialLength: String? {
         guard introEligible, plan == nil,

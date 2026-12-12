@@ -1,20 +1,45 @@
 import Foundation
 
-/// Which Roomy Pro plan someone has.
-enum ProPlan: String, Sendable, Comparable {
-    case monthly, yearly, lifetime
+/// Which Roomy Pro plan someone has. Pro plans are for one person; Family plans are shared with up to
+/// 6 people through Family Sharing.
+enum ProPlan: String, Sendable, Comparable, CaseIterable {
+    case monthly, yearly, familyYearly, lifetime, familyLifetime
 
-    /// Lifetime beats yearly beats monthly, so someone who owns several sees the best one.
-    private var rank: Int { switch self { case .monthly: 0; case .yearly: 1; case .lifetime: 2 } }
+    /// Paid-once plans beat subscriptions, and Family beats Pro of the same kind, so someone who has
+    /// several sees the best one.
+    private var rank: Int {
+        switch self {
+        case .monthly: 0
+        case .yearly: 1
+        case .familyYearly: 2
+        case .lifetime: 3
+        case .familyLifetime: 4
+        }
+    }
     static func < (a: ProPlan, b: ProPlan) -> Bool { a.rank < b.rank }
 
     var name: String {
         switch self {
         case .monthly: "Monthly"
         case .yearly: "Yearly"
+        case .familyYearly: "Family Yearly"
         case .lifetime: "Lifetime"
+        case .familyLifetime: "Family Lifetime"
         }
     }
+
+    /// "Roomy Pro Yearly", "Roomy Family Lifetime".
+    var title: String { isFamily ? "Roomy \(name)" : "Roomy Pro \(name)" }
+
+    /// Shared with up to 6 people through Family Sharing.
+    var isFamily: Bool { self == .familyYearly || self == .familyLifetime }
+    /// Paid once, with nothing to renew.
+    var isLifetime: Bool { self == .lifetime || self == .familyLifetime }
+    /// A subscription that renews by itself.
+    var renews: Bool { !isLifetime }
+
+    /// How many people a plan covers: the buyer plus up to 5 family members.
+    static let familySize = 6
 }
 
 /// One verified transaction from `Transaction.currentEntitlements`, reduced to what decides access.

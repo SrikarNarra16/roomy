@@ -25,11 +25,11 @@ struct SettingsView: View {
                         if let issue = model.store.renewalIssue {
                             Text(issueText(issue)).font(.footnote).foregroundStyle(Color.roomyDanger)
                             Button("Update payment") { showManage = true }
-                        } else if let renews = model.store.renewsOn, plan != .lifetime {
+                        } else if let renews = model.store.renewsOn, plan.renews {
                             LabeledContent(model.store.willAutoRenew ? "Renews" : "Ends",
                                            value: renews.formatted(date: .abbreviated, time: .omitted))
                         }
-                        if plan != .lifetime, !model.store.isFamilyShared {
+                        if plan.renews, !model.store.isFamilyShared {
                             Button("Manage subscription") { showManage = true }
                         }
                         if !model.store.isFamilyShared, model.store.activeTransactionID != nil {
@@ -174,7 +174,11 @@ struct SettingsView: View {
 }
 
 private func proTitle(_ plan: ProPlan) -> String {
-    plan == .lifetime ? "Roomy Pro for life" : "Roomy Pro \(plan.name)"
+    switch plan {
+    case .lifetime: "Roomy Pro for life"
+    case .familyLifetime: "Roomy Family for life"
+    default: plan.title
+    }
 }
 
 private func issueText(_ issue: Store.RenewalIssue) -> String {

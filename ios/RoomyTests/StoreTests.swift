@@ -5,7 +5,7 @@ import XCTest
 
 /// Roomy Pro against Xcode's local App Store, using Roomy.storekit. Run on a simulator with Product > Test.
 /// These cover buying, restoring, upgrades, refunds, expiry, Ask to Buy, interrupted purchases and offline
-/// errors. Family Sharing, India pricing and real billing retries need App Store Connect sandbox testing.
+/// errors. Sharing with a real family, India pricing and real billing retries need App Store Connect sandbox testing.
 final class StoreTests: XCTestCase {
     private var session: SKTestSession!
 
@@ -56,7 +56,8 @@ final class StoreTests: XCTestCase {
     func testProductsLoadInOrderWithLocalPrices() async throws {
         let store = await makeStore()
         XCTAssertEqual(store.loadState, .loaded)
-        XCTAssertEqual(store.products.map(\.id), [Store.yearly, Store.monthly, Store.lifetime])
+        XCTAssertEqual(store.products.map(\.id),
+                       [Store.yearly, Store.monthly, Store.lifetime, Store.familyYearly, Store.familyLifetime])
         for product in store.products {
             // Prices come from the App Store in the person's currency, never typed into the app.
             XCTAssertFalse(product.displayPrice.isEmpty)
@@ -64,6 +65,31 @@ final class StoreTests: XCTestCase {
         XCTAssertFalse(store.isPro)
         XCTAssertTrue(store.introEligible, "a new account gets the 7-day trial")
         XCTAssertEqual(store.product(Store.yearly)?.subscription?.introductoryOffer?.paymentMode, .freeTrial)
+    }
+
+    @MainActor
+    func testProIsForOnePersonAndFamilyIsShared() async throws {
+        let store = await makeStore()
+        for id in [Store.yearly, Store.monthly, Store.lifetime] {
+            XCTAssertEqual(store.product(id)?.isFamilyShareable, false, "\(id) is for one person")
+        }
+        for id in [Store.familyYearly, Store.familyLifetime] {
+            XCTAssertEqual(store.product(id)?.isFamilyShareable, true, "\(id) is shared with family")
+        }
+        XCTAssertFalse(store.products.contains { $0.id.contains("family.monthly") }, "there's no monthly family plan")
+    }
+
+    @MainActor
+    func testBothYearlyPlansHaveAWeekFree() async throws {
+        let store = await makeStore()
+        for id in [Store.yearly, Store.familyYearly] {
+            let offer = try XCTUnwrap(store.product(id)?.subscription?.introductoryOffer, id)
+            XCTAssertEqual(offer.paymentMode, .freeTrial)
+            XCTAssertEqual(offer.period.unit, .week)
+            XCTAssertEqual(offer.period.value * offer.periodCount, 1)
+        }
+        XCTAssertEqual(store.freeTrialLength, "7 days")
+        XCTAssertNil(store.product(Store.monthly)?.subscription?.introductoryOffer, "no trial on monthly")
     }
 
     // MARK: - Buying
@@ -159,6 +185,34 @@ final class StoreTests: XCTestCase {
         await store.refresh()
         let off = await waitUntil { !store.isPro }
         XCTAssertTrue(off)
+    }
+
+    @MainActor
+    func testBuyFamilyYearly() async throws {
+        let store = await makeStore()
+        let ok = await store.purchase(try XCTUnwrap(store.product(Store.familyYearly)))
+        XCTAssertTrue(ok)
+        XCTAssertEqual(store.plan, .familyYearly)
+        XCTAssertTrue(store.hasRenewingSubscription)
+    }
+
+    @MainActor
+    func testProYearlyUpgradesToFamilyYearly() async throws {
+        let store = await makeStore()
+        _ = await store.purchase(try XCTUnwrap(store.product(Store.yearly)))
+        let ok = await store.purchase(try XCTUnwrap(store.product(Store.familyYearly)))
+        XCTAssertTrue(ok)
+        XCTAssertEqual(store.plan, .familyYearly, "Family is the higher level in the group, so it starts now")
+    }
+
+    @MainActor
+    func testLifetimeMovesUpToFamilyLifetime() async throws {
+        let store = await makeStore()
+        _ = await store.purchase(try XCTUnwrap(store.product(Store.lifetime)))
+        let ok = await store.purchase(try XCTUnwrap(store.product(Store.familyLifetime)))
+        XCTAssertTrue(ok)
+        XCTAssertEqual(store.plan, .familyLifetime)
+        XCTAssertFalse(store.hasRenewingSubscription)
     }
 
     @MainActor

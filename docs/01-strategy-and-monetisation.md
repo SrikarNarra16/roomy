@@ -34,22 +34,33 @@ Chosen by Srikar on 2026-12-11 for biggest audience + easiest build.
 6. **Design** that beats the category: native SwiftUI and Jetpack Compose, fluid card physics, haptics.
 
 ## Plans
-| | Free | Roomy Pro |
-|---|---|---|
-| Price (India) | ₹0 | ₹99/mo · ₹499/yr (7-day trial) · ₹999 lifetime |
-| Price (US) | $0 | $4.99/mo · $19.99/yr (7-day trial) · $39.99 lifetime |
-| Full scan + storage view | yes | yes |
-| Smart piles and best-shot picks (see everything Roomy found) | yes | yes |
-| Swipe review (all photos, On This Day) | yes | yes |
-| Clearing: delete from piles, look-alikes and the deck | first 1 GB, once | unlimited |
-| Video compression, Live Photo → still | within the same 1 GB | unlimited |
-| Storage Recap share card, streaks, widget | yes | yes + themes |
-| Alternate app icons, themes | – | yes |
-| Family Sharing (up to 6) | – | yearly + lifetime |
+| | Free | Roomy Pro (one person) | Roomy Family (up to 6 people) |
+|---|---|---|---|
+| Price (India) | ₹0 | ₹99/mo · ₹499/yr (7-day trial) · ₹999 lifetime | ₹799/yr (7-day trial) · ₹1,799 lifetime |
+| Price (US) | $0 | $4.99/mo · $19.99/yr (7-day trial) · $39.99 lifetime | $29.99/yr (7-day trial) · $59.99 lifetime |
+| Full scan + storage view | yes | yes | same as Pro |
+| Smart piles and best-shot picks (see everything Roomy found) | yes | yes | same as Pro |
+| Swipe review (all photos, On This Day) | yes | yes | same as Pro |
+| Clearing: delete from piles, look-alikes and the deck | first 1 GB, once | unlimited | same as Pro |
+| Video compression, Live Photo → still | within the same 1 GB | unlimited | same as Pro |
+| Storage Recap share card, streaks, widget | yes | yes + themes | same as Pro |
+| Alternate app icons, themes | – | yes | same as Pro |
+| Family Sharing | – | no, for one person | yes, organiser plus 5 |
 
 India prices are set by hand (not auto-converted): ₹99/mo is below Spotify ₹139 and Netflix mobile ₹149;
 ₹499/yr (≈ ₹42/mo) is the hero plan. Apple's price includes 18% GST. 7-day trials convert better in South Asia
-than 3-day ones (appsops.store). India launch intro offer: first year ₹299. No weekly plan, ever.
+than 3-day ones (appsops.store). Other countries use Apple's price tiers based on the US prices. No weekly plan,
+ever.
+
+**Pricing locked (12 Dec 2026).** Pro is for one person: Family Sharing is off on all three Pro products. Roomy
+Family is its own plan with Family Sharing on, for the buyer plus up to 5 family members, yearly or paid once,
+with no monthly option. Pro Yearly and Family Yearly both start with a 7-day free trial in every country, India
+included; the earlier ₹299 first-year offer is dropped. Both yearly plans sit in one subscription group (Family
+Yearly is the top level, then Pro Yearly, then Pro Monthly), so moving from Pro to Family is an upgrade that
+starts at once, and one trial per person covers both. Family Lifetime is a second one-time purchase; Apple has
+no upgrade price between one-time purchases, so a Pro Lifetime owner who wants Family pays the Family Lifetime
+price. The first 1 GB of free cleaning is unchanged. Product ids: `com.srikarnarra.roomy.pro.{monthly,yearly,
+lifetime}` and `com.srikarnarra.roomy.family.{yearly,lifetime}`.
 
 ## Competitors (App Store, Dec 2026)
 | | Rating | Weekly | Yearly (US) | India | Top complaint |
@@ -62,7 +73,7 @@ than 3-day ones (appsops.store). India launch intro offer: first year ₹299. No
 Roomy answers each: no weekly plans, no timers, review in groups of ≤50 with full photo/video preview,
 system delete dialog (Recently Deleted keeps 30 days), no vault/charging/speed-test gimmicks.
 **Free scan, paid clean (decided 12 Dec 2026).** Anyone can install, scan, see the storage view and every pile,
-and mark photos. Clearing needs Pro or the yearly plan's 7-day free trial. Because "paywalled delete after a free
+and mark photos. Clearing needs Pro or a yearly plan's 7-day free trial. Because "paywalled delete after a free
 scan" is a known complaint, Roomy keeps it honest: the scan and its numbers are real and fully free, the plans
 open only when someone taps to clear (with what they were clearing, like "Clear 24 screenshots and free 1.2 GB"),
 there's always a clear close button, no timers or scare copy, and if they start the trial the clear carries on

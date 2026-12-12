@@ -10,12 +10,14 @@ enum AppLinks {
 }
 
 /// An honest paywall: prices straight from the App Store in the person's own currency, a visible close button
-/// and no weekly plans. Scanning stays free; Pro is for clearing what Roomy finds. People who already have Pro
-/// see their plan and can switch.
+/// and no weekly plans. Scanning stays free; Pro is for clearing what Roomy finds. Pro plans are for one person,
+/// and Family plans share the same Pro with up to 6 people. People who already have Pro see their plan and can
+/// switch.
 struct PaywallView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var selectedId = Store.yearly
+    @State private var audience: Audience = .justMe
     @State private var infoPage: InfoPage?
     @State private var showManage = false
     @State private var showRedeem = false
@@ -61,7 +63,7 @@ struct PaywallView: View {
                 VStack(alignment: .leading, spacing: Spacing.m) {
                     Feature(text: "Clear everything Roomy finds, with no limit")
                     Feature(text: "Compress big videos and turn Live Photos into stills")
-                    Feature(text: "Share with up to 5 family members on the yearly and lifetime plans")
+                    Feature(text: "Pro is for you. Family shares it with up to \(ProPlan.familySize) people through Family Sharing")
                     Feature(text: "Scanning, your piles, the storage view and your first \(Format.bytes(FreeAllowance.limit)) of cleaning are free")
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -71,10 +73,10 @@ struct PaywallView: View {
 
                 plans
 
-                if store.plan != .lifetime {
+                if store.plan != .familyLifetime {
                     VStack(spacing: Spacing.s) {
                         PrimaryButton(title: ctaTitle) { buy() }
-                            .disabled(store.products.isEmpty || store.isPurchasing || isCurrent(selectedId))
+                            .disabled(store.products.isEmpty || store.isPurchasing || isCurrent(selectedId) || !canChoose(selectedId))
                         if !renewalNote.isEmpty {
                             Text(renewalNote).font(.caption).foregroundStyle(Color.roomyMuted)
                                 .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
@@ -106,9 +108,7 @@ struct PaywallView: View {
             Button("OK", role: .cancel) {}
         } message: { Text(store.message ?? "") }
         .onChange(of: store.isPro) { old, pro in if pro && !old { Haptics.success(); close() } }
-        .onAppear {
-            if let plan = store.plan, plan != .lifetime { selectedId = plan == .yearly ? Store.lifetime : Store.yearly }
-        }
+        .onAppear { suggestNextPlan() }
         .task { if store.loadState == .failed { await store.load() } }
     }
 
@@ -131,19 +131,71 @@ struct PaywallView: View {
             }
             .padding()
         default:
-            VStack(spacing: Spacing.s) {
-                ForEach(store.products, id: \.id) { product in
-                    PlanRow(product: product, selected: product.id == selectedId,
-                            badge: badge(for: product), detail: detail(for: product))
-                        .onTapGesture {
-                            guard selectedId != product.id else { return }
-                            withAnimation(.roomySnappy) { selectedId = product.id }
-                            Haptics.tick()
-                        }
-                        .disabled(store.plan == .lifetime)
+            VStack(spacing: Spacing.m) {
+                if hasFamilyPlans {
+                    Picker("Plans for", selection: $audience) {
+                        ForEach(Audience.allCases) { Text($0.title).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    .sensoryFeedback(.selection, trigger: audience)
+                    .onChange(of: audience) { _, new in
+                        // Keep the same kind of plan when switching between Pro and Family.
+                        let next = new.plans.first { Store.plans[$0]?.isLifetime == Store.plans[selectedId]?.isLifetime && $0 != Store.monthly }
+                            ?? new.plans[0]
+                        withAnimation(.roomySnappy) { selectedId = next }
+                    }
+                    Text(audience.note)
+                        .font(.footnote).foregroundStyle(Color.roomyMuted)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                VStack(spacing: Spacing.s) {
+                    ForEach(shown, id: \.id) { product in
+                        PlanRow(product: product, selected: product.id == selectedId,
+                                badge: badge(for: product), detail: detail(for: product))
+                            .onTapGesture {
+                                guard selectedId != product.id else { return }
+                                withAnimation(.roomySnappy) { selectedId = product.id }
+                                Haptics.tick()
+                            }
+                            .disabled(!canChoose(product.id) && !isCurrent(product.id))
+                            .opacity(canChoose(product.id) || isCurrent(product.id) ? 1 : 0.5)
+                    }
                 }
             }
         }
+    }
+
+    /// The plans for the chosen audience, in the App Store order. When Family plans aren't on sale in this
+    /// country, every plan shows without the picker.
+    private var shown: [Product] {
+        hasFamilyPlans ? store.products.filter { audience.plans.contains($0.id) } : store.products
+    }
+
+    private var hasFamilyPlans: Bool { store.products.contains { Store.plans[$0.id]?.isFamily == true } }
+
+    /// Whether this plan can be bought from the person's current plan. Lifetime owners can still move up to
+    /// Family Lifetime to share it; nothing beats Family Lifetime.
+    private func canChoose(_ id: String) -> Bool {
+        guard let plan = store.plan, !store.isFamilyShared, let target = Store.plans[id] else { return true }
+        switch plan {
+        case .familyLifetime: return false
+        case .lifetime: return target == .familyLifetime
+        default: return true
+        }
+    }
+
+    /// Opens on the plan someone would most likely move to next.
+    private func suggestNextPlan() {
+        let next: String? = switch store.isFamilyShared ? nil : store.plan {
+        case .monthly?: Store.yearly
+        case .yearly?: Store.lifetime
+        case .familyYearly?, .lifetime?: Store.familyLifetime
+        default: nil
+        }
+        guard let next else { return }
+        selectedId = next
+        audience = Store.plans[next]?.isFamily == true ? .family : .justMe
     }
 
     private func isCurrent(_ id: String) -> Bool {
@@ -159,10 +211,10 @@ struct PaywallView: View {
 
     private func detail(for product: Product) -> String? {
         switch product.id {
-        case Store.yearly:
+        case Store.yearly, Store.familyYearly:
             let perMonth = (product.price / 12).formatted(product.priceFormatStyle)
             return [introText(product), "\(perMonth) a month"].compactMap { $0 }.joined(separator: " · ")
-        case Store.lifetime: return "Pay once"
+        case Store.lifetime, Store.familyLifetime: return "Pay once"
         default: return introText(product)
         }
     }
@@ -174,8 +226,14 @@ struct PaywallView: View {
             if let reason { return reason }
             return "Roomy finds the room for free, and your first \(Format.bytes(FreeAllowance.limit)) of cleaning is free too. Pro clears the rest, with no limit."
         }
-        if plan == .lifetime { return store.isFamilyShared ? "Your family shares Roomy Pro for life with you." : "You own Roomy Pro for life. Thank you." }
-        return "You have Roomy Pro \(plan.name). You can switch plans here."
+        if store.isFamilyShared {
+            return plan.isLifetime ? "Your family shares Roomy Pro for life with you." : "Your family shares Roomy Pro with you."
+        }
+        switch plan {
+        case .familyLifetime: return "Your family has Roomy Pro for life. Thank you."
+        case .lifetime: return "You own Roomy Pro for life. Thank you. You can move to Family Lifetime to share it."
+        default: return "You have \(plan.title). You can switch plans here."
+        }
     }
 
     /// The introductory offer exactly as the App Store sets it for this person's country: a free trial,
@@ -203,31 +261,36 @@ struct PaywallView: View {
     private var ctaTitle: String {
         guard let selected else { return "Continue" }
         if isCurrent(selected.id) { return "Your current plan" }
-        if store.plan != nil, selected.id != Store.lifetime { return "Switch to \(Store.plans[selected.id]?.name ?? "this plan")" }
+        let target = Store.plans[selected.id]
+        if store.plan != nil, target?.renews == true { return "Switch to \(target?.name ?? "this plan")" }
         if let offer = selected.subscription?.introductoryOffer, introText(selected) != nil {
             return offer.paymentMode == .freeTrial ? "Start free trial" : "Get the launch price"
         }
-        switch selected.id {
-        case Store.lifetime: return "Buy once for \(selected.displayPrice)"
-        case Store.yearly: return "Subscribe for \(selected.displayPrice) a year"
+        switch target {
+        case .lifetime?, .familyLifetime?: return "Buy once for \(selected.displayPrice)"
+        case .yearly?, .familyYearly?: return "Subscribe for \(selected.displayPrice) a year"
         default: return "Subscribe for \(selected.displayPrice) a month"
         }
     }
 
     private var renewalNote: String {
         guard let selected else { return "" }
-        if selected.id == Store.lifetime {
+        let target = Store.plans[selected.id]
+        let sharing = target?.isFamily == true
+            ? " Share it with up to \(ProPlan.familySize - 1) family members through Family Sharing."
+            : ""
+        if target?.isLifetime == true {
             return store.hasRenewingSubscription
-                ? "One payment. Your subscription doesn't stop by itself, so cancel it in Settings after you buy."
-                : "One payment. Yours to keep, with no subscription."
+                ? "One payment. Your subscription doesn't stop by itself, so cancel it in Settings after you buy." + sharing
+                : "One payment. Yours to keep, with no subscription." + sharing
         }
-        let unit = selected.id == Store.yearly ? "year" : "month"
+        let unit = target == .monthly ? "month" : "year"
         if store.plan != nil {
             return "Upgrades start now and Apple refunds the unused part. Switching to a cheaper plan starts at your next renewal."
         }
         let price = "\(selected.displayPrice) a \(unit), renews automatically. Cancel anytime in Settings at least a day before it renews."
-        if let intro = introText(selected) { return "\(intro). Then \(price)" }
-        return price.prefix(1).uppercased() + price.dropFirst()
+        if let intro = introText(selected) { return "\(intro). Then \(price)" + sharing }
+        return price.prefix(1).uppercased() + price.dropFirst() + sharing
     }
 
     /// "7 days", "1 month", "3 months".
@@ -262,7 +325,7 @@ struct PaywallView: View {
 
     private var footerLinks: some View {
         VStack(spacing: Spacing.m) {
-            if store.plan == .monthly || store.plan == .yearly, !store.isFamilyShared {
+            if store.plan?.renews == true, !store.isFamilyShared {
                 Button("Manage subscription") { showManage = true }
                     .font(.subheadline.weight(.semibold)).foregroundStyle(Color.roomyLink)
             }
@@ -340,4 +403,22 @@ private struct PlanRow: View {
     }
 
     private var name: String { Store.plans[product.id]?.name ?? product.displayName }
+}
+
+/// Who the plans are for: one person (Pro) or a family of up to 6 (Family).
+private enum Audience: String, CaseIterable, Identifiable {
+    case justMe, family
+    var id: Self { self }
+
+    var title: String { self == .justMe ? "Just me" : "Family" }
+
+    var note: String {
+        self == .justMe
+            ? "Roomy Pro for you on all your devices."
+            : "Roomy Pro for you and up to \(ProPlan.familySize - 1) family members through Family Sharing."
+    }
+
+    var plans: [String] {
+        self == .justMe ? [Store.yearly, Store.monthly, Store.lifetime] : [Store.familyYearly, Store.familyLifetime]
+    }
 }

@@ -4,7 +4,8 @@ import XCTest
 /// Free scan, paid clean: what each plan can do.
 final class TierTests: XCTestCase {
     func testScanningAndLookingAreFreeForEveryone() {
-        for plan in [nil, ProPlan.monthly, .yearly, .lifetime] {
+        let everyone: [ProPlan?] = [nil] + ProPlan.allCases.map { Optional($0) }
+        for plan in everyone {
             XCTAssertTrue(Tier.allows(.scan, plan: plan))
             XCTAssertTrue(Tier.allows(.browse, plan: plan))
             XCTAssertTrue(Tier.allows(.smartPick, plan: plan))
@@ -17,7 +18,7 @@ final class TierTests: XCTestCase {
     }
 
     func testEveryPlanClears() {
-        for plan in [ProPlan.monthly, .yearly, .lifetime] {
+        for plan in ProPlan.allCases {
             XCTAssertTrue(Tier.allows(.clear, plan: plan))
             XCTAssertTrue(Tier.allows(.shrink, plan: plan))
         }

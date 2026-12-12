@@ -34,7 +34,7 @@ final class FreeAllowanceTests: XCTestCase {
     }
 
     func testProClearsAnyAmount() {
-        for plan in [ProPlan.monthly, .yearly, .lifetime] {
+        for plan in ProPlan.allCases {
             XCTAssertTrue(Tier.clearable(bytes: 50_000_000_000, plan: plan, freeLeft: 0))
         }
     }
