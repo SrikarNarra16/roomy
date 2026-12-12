@@ -13,8 +13,9 @@ web/
   terms.html      terms of use
   404.html        not-found page
   assets/
-    site.css      all styles; colours copied from ios/Shared/Theme.swift
-    site.js       animations, swipe deck demo, pricing switch
+    site.css      all styles; colours, type sizes and springs copied from the iOS code
+    site.js       shared by every page: header, menu, reveals, feature index, pricing
+    tour.js       landing page only: the working app preview in the phone
     icon.svg, icon-180.png, og.png (link preview image, 1200x630)
 ```
 
@@ -40,6 +41,20 @@ At the top of `assets/site.js`:
 - `SUPPORT_EMAIL`: the address people should write to. While it is empty, the
   support page says the email goes live with the App Store listing. Once set, a
   "Email support" button appears.
+
+## The phone preview
+
+The phone on the landing page is a small working copy of the app, drawn in HTML at
+the iPhone's real size (393 x 852 points) and scaled to fit. It runs on a made-up
+sample library (18,240 photos on a 128 GB iPhone), so nothing is uploaded or read.
+Visitors can tap into each pile, change what's selected, hold a photo to look
+closer, swipe the "On this day" deck, delete and see the Done screen, and change
+the scan range. Scrolling the "How it works" section drives the phone from pile
+to pile. The sample photos are SVG drawings made in `tour.js`, so there are no
+image files. If a screen in the app changes, the matching part of `tour.js` and
+`site.css` (marked with the SwiftUI view's name) is what to update.
+
+Everything moving on the page respects the visitor's "reduce motion" setting.
 
 ## Prices
 
