@@ -150,6 +150,7 @@
                 <div class="views" id="views">
                   <section class="view" data-view="home" aria-label="Home">
                     <div class="sb-blur" aria-hidden="true"></div>
+                    <div class="scan-note" id="scan-note" role="status" aria-live="polite"><svg aria-hidden="true"><use href="#i-checkc"/></svg><span></span></div>
                     <div class="compact-bar" aria-hidden="true"><span class="wm">Roomy</span><span class="cb-btns"><span class="i-circle sm press scan-btn" data-scan><svg aria-hidden="true"><use href="#i-scan"/></svg></span><span class="i-circle sm"><svg aria-hidden="true"><use href="#i-gear"/></svg></span></span></div>
                     <div class="scroll">
                       <div class="col">
@@ -168,17 +169,17 @@
                               <span class="big" id="headline">6.3 GB</span>
                               <span class="t-sub c-muted" id="detail">Across 18,240 photos and videos</span>
                             </div>
-                            <div class="ring" aria-hidden="true">
-                              <svg viewBox="0 0 76 76"><circle class="tr" cx="38" cy="38" r="34.5" pathLength="100"/><circle class="u" cx="38" cy="38" r="34.5" pathLength="100" stroke-dasharray="78 100"/><circle class="rc" cx="38" cy="38" r="34.5" pathLength="100" stroke-dasharray="5 100" stroke-dashoffset="-78"/></svg>
-                              <div class="sweep"></div>
-                              <div class="mid"><span class="pct" id="pct">83%</span><span class="c-muted">full</span></div>
-                            </div>
+                            <button class="ring press" type="button" data-storage aria-label="Storage details">
+                              <svg aria-hidden="true" viewBox="0 0 76 76"><circle class="tr" cx="38" cy="38" r="34.5" pathLength="100"/><circle class="u" cx="38" cy="38" r="34.5" pathLength="100" stroke-dasharray="78 100"/><circle class="rc" cx="38" cy="38" r="34.5" pathLength="100" stroke-dasharray="5 100" stroke-dashoffset="-78"/></svg>
+                              <span class="sweep"></span>
+                              <span class="mid" aria-hidden="true"><span class="pct" id="pct">83%</span><span class="c-muted">full</span></span>
+                            </button>
                           </div>
                           <div class="scanbox" id="scanbox" hidden>
                             <div class="pbar"><i id="pbar"></i></div>
                             <div class="steps t-foot"><span class="dots" id="dots"><i></i><i></i><i></i></span><span class="st" id="stage">Reading your library</span><b id="scanpct">0%</b></div>
                           </div>
-                          <div class="storage t-foot" id="storage"><div class="st-row"><span class="c-muted">iPhone storage</span><span id="free">22 GB free of 128 GB</span></div><div class="st-row"><span class="c-muted">Freed with Roomy</span><b class="freed" id="freed">3.1 GB</b></div></div>
+                          <div class="storage t-foot" id="storage"><button class="st-row st-btn" type="button" data-storage><span class="c-muted">iPhone storage</span><span class="st-v"><span id="free">22 GB free of 128 GB</span><svg class="cr" aria-hidden="true"><use href="#i-chevr"/></svg></span></button><div class="st-row"><span class="c-muted">Freed with Roomy</span><b class="freed" id="freed">3.1 GB</b></div></div>
                         </div>
 
                         <button class="memories press" type="button" data-go="deck">
@@ -211,6 +212,7 @@
             </div>
             <nav class="screen-picker" aria-label="Jump to a screen in the preview" id="picker">
               <button type="button" data-go="home" aria-current="true">Home</button>
+              <button type="button" data-go="storage">Storage</button>
               <button type="button" data-go="lookalikes">Look-alikes</button>
               <button type="button" data-go="expired">Old screenshots</button>
               <button type="button" data-go="blurry">Blurry</button>

@@ -130,6 +130,12 @@
     const features = [
       { k: 'intro', n: 'A gentle first run', d: 'The first time you open Roomy, you practise the swipe on three drawn photos before it asks to see your library.', v: () =>
         `<div class="pvbox"><div class="selfie-fan practice">${['beach', 'flowers', 'sunset'].map((k, i) => `<span style="transform:translateX(${(i - 1) * 64}px) rotate(${(i - 1) * 8}deg);z-index:${i === 1 ? 2 : 1}">${scene(k, 4 + i * 5)}</span>`).join('')}</div><p class="pvcap">Left clears, right keeps. Nothing touches your photos.</p></div>` },
+      { k: 'storage', n: 'Where your space goes', d: 'Tap the ring on Home to see what fills your iPhone, what your library is made of, year by year, and what Roomy can free.', v: () => {
+        const seg = [['--st-photos', 'Photos to keep', 55.1], ['--mint', 'Roomy can free', 6.3], ['--st-other', 'Apps and system', 44.6], ['--st-free', 'Free', 22.0]];
+        let at = 0;
+        const arcs = seg.map(([c, , g]) => { const len = g / 128 * 100; const a = `<circle cx="60" cy="60" r="50" pathLength="100" style="stroke:var(${c})" stroke-dasharray="${Math.max(len - 1.2, .6).toFixed(2)} 100" stroke-dashoffset="${(-at).toFixed(2)}"/>`; at += len; return a }).join('');
+        return `<div class="pvbox"><div class="stpv"><div class="dn"><svg viewBox="0 0 120 120" aria-hidden="true">${arcs}</svg><span><b>83%</b>used</span></div><ul>${seg.map(([c, n, g]) => `<li><i style="background:var(${c})"></i>${n}<em>${g < 10 ? g.toFixed(1) : Math.round(g)} GB</em></li>`).join('')}</ul></div><p class="pvcap">A sample 128 GB iPhone. In the app, tap a part to see what is in it.</p></div>`;
+      } },
       { k: 'time', n: 'Time Machine', d: 'Swipe through any month or year, not only today.', v: () =>
         `<div class="pvbox"><div class="months">${monthsShort.map((m, i) => `<span class="${i === 6 ? 'on' : ''}">${m}<small>${monthCounts[i]}</small></span>`).join('')}</div><p class="pvcap">Pick a month and swipe through it.</p></div>` },
       { k: 'wrapped', n: 'Your year, wrapped', d: 'A short recap of your year in photos, ready to look back on or share.', v: () =>

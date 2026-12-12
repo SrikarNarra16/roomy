@@ -429,7 +429,7 @@
   homeScroll.addEventListener('scroll', () => {
     const y = homeScroll.scrollTop;
     compact.classList.toggle('on', y > 36);
-    sbBlur.classList.toggle('on', y > 2 && y <= 36);
+    sbBlur.classList.toggle('on', y > 2);
   }, { passive: true });
 
   /* ---------- Scan ---------- */
@@ -450,13 +450,34 @@
     }
   };
   setInterval(() => { if (!S.scanning) paintLastScan(false) }, 30e3);
-  for (const b of scanBtns) b.addEventListener('click', () => {
+  // After a scan someone asked for, the button shows a check and a note says what changed.
+  const scanNote = $('#scan-note');
+  let okTimer = 0, noteTimer = 0;
+  const scanDone = found => {
+    for (const b of scanBtns) {
+      b.classList.add('ok');
+      b.querySelector('use').setAttribute('href', '#i-check');
+    }
+    clearTimeout(okTimer);
+    okTimer = setTimeout(() => {
+      for (const b of scanBtns) { b.classList.remove('ok'); b.querySelector('use').setAttribute('href', '#i-scan') }
+    }, 1800);
+    if (current !== 'home') return;
+    scanNote.querySelector('span').textContent = found > 1e6 ? `Found ${fmt(found)} more` : 'Up to date';
+    scanNote.classList.add('on');
+    clearTimeout(noteTimer);
+    noteTimer = setTimeout(() => scanNote.classList.remove('on'), 1800);
+  };
+  for (const b of scanBtns) b.addEventListener('click', async () => {
     if (S.scanning || current !== 'home') return;
     haptic();
     started = true;
     io?.disconnect();
+    const before = reclaimable();
     homeScroll.scrollTo({ top: 0, behavior: still() ? 'auto' : 'smooth' });
-    startScan(2200);
+    await startScan(2200);
+    haptic(12);
+    scanDone(reclaimable() - before);
   });
   const scanFrame = (pct, loading) => {
     const step = pct < .3 ? 0 : pct < .72 ? 1 : 2;
@@ -594,6 +615,16 @@
         if (alertBox.open) closeAlert(false);
         if (peek.open) closePeek();
         if (rangeSheet.open && t !== current) await closeSheet(rangeSheet);
+        if (storageSheet.open && t !== 'storage') { await closeStorage(); continue }
+        if (t === 'storage') {
+          if (!started) { started = true; io?.disconnect(); S.scanning = true }
+          if (S.scanning) finishScan();
+          if (doneSheet.open) { await closeSheet(doneSheet); continue }
+          if (current !== 'home') { await pop(); continue }
+          if (!storageSheet.open) await openStorage();
+          if (want === t) want = null;
+          continue;
+        }
         if (t === 'done') {
           if (current !== 'lookalikes') { if (current !== 'home') await pop(); if (want !== t) continue; await push('lookalikes'); if (want !== t) continue; await wait(300) }
           if (!doneSheet.open && want === t) await openDone(preview());
@@ -1114,6 +1145,215 @@
   };
 
   /* ======================================================================
+     Storage sheet: opens from the ring or the storage line on Home
+     (ios/Roomy/Features/Home/StorageSheet.swift)
+     ====================================================================== */
+  const LIB_BYTES = 61.4 * GB;
+  const KIND_DEFS = [
+    ['photos', 'Photos', 11204, 24.1, 'Still photos that aren’t screenshots, selfies, bursts or Live Photos.'],
+    ['videos', 'Videos', 612, 21.8, 'Videos take the most room for each minute. Roomy can shrink big ones and keep them.'],
+    ['live', 'Live Photos', 3120, 9.4, 'Each Live Photo keeps a short video beside the still. Roomy can turn ones you don’t play into plain photos.'],
+    ['screenshots', 'Screenshots', 2486, 1.9, 'Screenshots pile up fast, and old ones are usually safe to clear.'],
+    ['selfies', 'Selfies', 642, 2.6, 'Photos in your Selfies album, which iOS fills from the front camera.'],
+    ['bursts', 'Bursts', 176, 1.6, 'Photos from bursts. Roomy suggests keeping the best of each one.'],
+  ];
+  const YEAR_DEFS = [[2019, 640, 1.9], [2020, 1120, 3.2], [2021, 1890, 5.8], [2022, 2510, 8.4], [2023, 3020, 10.9], [2024, 3480, 13.6], [2025, 3210, 11.2], [2026, 2370, 6.4]];
+  // Room the sample owner freed on earlier days in the last 30. The rest of FREED_BEFORE came before that.
+  const FREED_DAYS = { 27: .4, 19: .3, 12: .8, 6: .3, 2: .5 };
+  const pct = (b, total) => { const v = b / Math.max(total, 1) * 100; return v > 0 && v < 1 ? '<1%' : `${Math.round(v)}%` };
+  const rangePhrase = () => (RANGES.find(x => x[0] === S.range) || RANGES[3])[1].toLowerCase().replace(/^last/, 'the last');
+
+  // A donut whose slices lift when picked. Small slices get a minimum arc so they can be seen and tapped.
+  const donut = (host, slices, center, onPick) => {
+    const svg = host.querySelector('svg'), mid = host.querySelector('.mid');
+    const total = slices.reduce((a, s) => a + s.bytes, 0) || 1;
+    const shown = slices.map(s => Math.max(s.bytes, total * .025));
+    const shownTotal = shown.reduce((a, b) => a + b, 0);
+    const lift = Object.fromEntries(slices.map(s => [s.id, 0]));
+    let reveal = still() ? 1 : 0, sel = null, raf = 0;
+    svg.innerHTML = slices.map(s => `<path data-s="${s.id}" style="fill:var(${s.color})"/>`).join('');
+    const paths = [...svg.querySelectorAll('path')];
+    const sector = (a0, a1, r0, r1) => {
+      const p = (a, r) => `${(Math.cos(a) * r).toFixed(2)} ${(Math.sin(a) * r).toFixed(2)}`;
+      const large = a1 - a0 > Math.PI ? 1 : 0;
+      return `M${p(a0, r1)}A${r1} ${r1} 0 ${large} 1 ${p(a1, r1)}L${p(a1, r0)}A${r0} ${r0} 0 ${large} 0 ${p(a0, r0)}Z`;
+    };
+    const draw = () => {
+      let a = -Math.PI / 2;
+      const gap = 1.5 * Math.PI / 180;
+      slices.forEach((s, i) => {
+        const share = (1 - reveal) / slices.length + reveal * shown[i] / shownTotal;
+        const span = share * Math.PI * 2;
+        const g = Math.min(gap, span / 3);
+        paths[i].setAttribute('d', sector(a + g / 2, a + span - g / 2, 32, 45 + 5 * lift[s.id]));
+        paths[i].style.opacity = sel === null || sel === s.id ? 1 : .28;
+        a += span;
+      });
+    };
+    const animate = () => {
+      cancelAnimationFrame(raf);
+      const from = { ...lift }, t0 = performance.now();
+      const step = now => {
+        const t = Math.min(1, (now - t0) / 420), e = 1 + 2.2 * Math.pow(t - 1, 3) + 1.2 * Math.pow(t - 1, 2);
+        for (const s of slices) lift[s.id] = from[s.id] + ((sel === s.id ? 1 : 0) - from[s.id]) * (still() ? 1 : e);
+        draw();
+        if (t < 1 && !still()) raf = requestAnimationFrame(step);
+      };
+      raf = requestAnimationFrame(step);
+    };
+    const paintMid = () => { mid.innerHTML = center(slices.find(s => s.id === sel), total); mid.classList.remove('swap'); void mid.offsetWidth; mid.classList.add('swap') };
+    const pickSlice = id => { sel = sel === id ? null : id; haptic(); paintMid(); animate(); onPick(sel) };
+    svg.addEventListener('click', e => { const p = e.target.closest('[data-s]'); if (p) pickSlice(p.dataset.s) });
+    paintMid();
+    draw();
+    return {
+      pick: pickSlice,
+      get sel() { return sel },
+      reveal: () => tween(0, 1, 900, v => { reveal = v; draw() }),
+    };
+  };
+
+  // Rows under a donut: colour, name, share and size. A row opens its details under it.
+  const legend = (slices, detail) => {
+    const total = slices.reduce((a, s) => a + s.bytes, 0) || 1;
+    return `<div class="lg">${slices.map((s, i) => `${i ? '<div class="rowdiv"></div>' : ''}<div class="lg-item" data-s="${s.id}">
+        <button type="button" class="lg-row" aria-expanded="false"><i class="sw" style="background:var(${s.color})"></i><span class="nm">${s.title}</span>${s.count != null ? `<span class="ct">${num(s.count)}</span>` : ''}<span class="sp"></span><span class="pc">${pct(s.bytes, total)}</span><span class="sz">${fmt(s.bytes)}</span>${icon('chev', 'cv')}</button>
+        <div class="lg-detail" inert><div><div class="lg-in">${detail(s.id)}</div></div></div></div>`).join('')}</div>`;
+  };
+  const wireLegend = (card, ring) => {
+    const items = [...card.querySelectorAll('.lg-item')];
+    const show = id => {
+      card.classList.toggle('has-sel', !!id);
+      for (const it of items) {
+        const on = it.dataset.s === id;
+        it.classList.toggle('on', on);
+        it.querySelector('.lg-row').setAttribute('aria-expanded', String(on));
+        it.querySelector('.lg-detail').inert = !on;
+      }
+    };
+    card.querySelector('.lg').addEventListener('click', e => {
+      const row = e.target.closest('.lg-row');
+      if (row) ring.pick(row.closest('.lg-item').dataset.s);
+    });
+    return show;
+  };
+
+  const storageSheet = sheet('storage', `<span class="grab"></span><div class="sheet-head">Storage<button class="glass ic press" type="button" data-close aria-label="Close">${icon('x')}</button></div><div class="st-scroll"></div>`);
+  const stScroll = storageSheet.w.querySelector('.st-scroll');
+
+  const buildStorage = () => {
+    const f = S.f, all = S.range === 'all';
+    const library = Math.min(LIB_BYTES * f, USED);
+    const canFree = Math.min(reclaimable(), library);
+    const kindCounts = largest(S.scanned, KIND_DEFS.map(k => k[2]));
+    const kinds = KIND_DEFS.map(([id, title, , gb, about], i) => ({ id, title, count: kindCounts[i], bytes: gb * GB * f, about, color: `--st-${id}` }));
+    const device = [
+      { id: 'photos', title: 'Photos to keep', bytes: library - canFree, color: '--st-photos' },
+      { id: 'free-up', title: 'Roomy can free', bytes: canFree, color: '--mint' },
+      { id: 'other', title: all ? 'Apps and system' : 'Everything else', bytes: USED - library, color: '--st-other' },
+      { id: 'free', title: 'Free', bytes: TOTAL - USED, color: '--st-free' },
+    ].filter(s => s.bytes > 0);
+    const piles = S.piles.map(p => ({ p, b: saving(p), n: remain(p).count })).filter(x => x.b > 1e6).sort((a, b) => b.b - a.b);
+    const years = all ? YEAR_DEFS.map(([y, c, gb]) => ({ y, c, b: gb * GB }))
+      : S.range === 'year' ? [{ y: 2025, c: Math.round(S.scanned * .58), b: library * .6 }, { y: 2026, c: S.scanned - Math.round(S.scanned * .58), b: library * .4 }] : [];
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const days = Array.from({ length: 30 }, (_, i) => {
+      const back = 29 - i;
+      const d = new Date(today.getTime() - back * 86400e3);
+      return { d, b: (FREED_DAYS[back] || 0) * GB + (back === 0 ? S.total - FREED_BEFORE : 0) };
+    });
+    const month = days.reduce((a, x) => a + x.b, 0);
+    const pileRow = ({ p, b }) => `<button type="button" class="mini-pile press" data-go="${p.def.id}">${icon(p.def.icon)}<span>${p.def.title}</span><span class="sp"></span><span class="c-muted">${fmt(b)}</span>${icon('chevr', 'cr')}</button>`;
+    const devDetail = id => id === 'photos'
+      ? `<p>Your photo library takes ${fmt(library)} across ${num(S.scanned)} items${all ? '' : ` from ${rangePhrase()}`}. This part is what’s left after what Roomy can free.</p>${kinds.map(k => `<div class="mini"><i style="background:var(${k.color})"></i><span>${k.title}</span><span class="sp"></span><span class="c-muted">${fmt(k.bytes)}</span></div>`).join('')}`
+      : id === 'free-up'
+        ? `<p>Room Roomy found in your library. Nothing goes until you choose to clear it, and cleared photos stay in Recently Deleted for 30 days.</p>${piles.map(pileRow).join('')}`
+        : id === 'other'
+          ? `<p>${all ? 'Apps and their data, iOS itself, caches and other files. iOS keeps each app’s size private, so Roomy can only show the total.' : `Apps, iOS, caches, and photos outside ${rangePhrase()}, which this scan didn’t cover. Scan all time to split your photos out.`} To see every app, open Settings, then General, then iPhone Storage.</p>`
+          : '<p>Space ready for new photos, apps and updates. iOS counts some room it can clear by itself, like caches, so this can be a little more than Settings shows. Large iOS updates need several GB free.</p>';
+    const maxY = Math.max(...years.map(y => y.b), 1);
+    const step = [1, 2, 5, 10, 20, 50].map(x => x * GB).find(s => maxY / s <= 3) || 100 * GB;
+    const ticks = Array.from({ length: Math.floor(maxY / step) + 1 }, (_, i) => i * step);
+    const top = Math.max(maxY, ticks[ticks.length - 1]);
+    const short = years.length > 6;
+    const biggest = years.reduce((a, y) => (y.b > a.b ? y : a), years[0] || { y: 0, b: 0 });
+    const largestPile = piles[0]?.b || 1;
+    const dayMax = Math.max(...days.map(x => x.b), 1);
+    stScroll.innerHTML = `<div class="st-col">
+      <section class="st-card" data-card="device">
+        <div class="donut big"><svg viewBox="-50 -50 100 100"></svg><div class="mid"></div></div>
+        <div class="figs"><div><b>${fmt(USED)}</b><span>Used</span></div><div><b>${fmt(TOTAL - USED)}</b><span>Free</span></div><div><b>${fmt(TOTAL)}</b><span>Total</span></div></div>
+        ${legend(device, devDetail)}
+      </section>
+      <section class="st-card" data-card="kinds">
+        <div class="st-h"><h4>Photo library</h4><p>${all ? 'Your whole library' : `Photos and videos from ${rangePhrase()}`}</p></div>
+        <div class="donut"><svg viewBox="-50 -50 100 100"></svg><div class="mid"></div></div>
+        ${legend(kinds, id => `<p>${kinds.find(k => k.id === id).about}</p>`)}
+      </section>
+      ${years.length > 1 ? `<section class="st-card" data-card="years">
+        <div class="st-h"><h4>By year</h4><p data-ycap>Biggest year: ${biggest.y}, ${fmt(biggest.b)}</p></div>
+        <div class="years"><div class="grid">${ticks.map(t => `<span style="bottom:${(t / top * 100).toFixed(1)}%"><em>${t ? fmt(t) : '0'}</em></span>`).join('')}</div>
+          <div class="bars">${years.map(y => `<button type="button" data-y="${y.y}" aria-label="${y.y}, ${fmt(y.b)}"><i style="--h:${(y.b / top * 100).toFixed(1)}%"></i><span>${short ? '’' + String(y.y).slice(2) : y.y}</span></button>`).join('')}</div></div>
+      </section>` : ''}
+      <section class="st-card" data-card="free">
+        <div class="st-h"><h4>Roomy can free</h4><p>${piles.length ? `Up to ${fmt(reclaimable())} in all. Tap a pile to clear it.` : 'Nothing to clear right now'}</p></div>
+        <div class="cf">${piles.map(({ p, b, n }, i) => `${i ? '<div class="rowdiv"></div>' : ''}<button type="button" class="cf-row press" data-go="${p.def.id}"><span class="cf-ic">${icon(p.def.icon)}</span><span class="cf-tx"><span class="cf-top"><b>${p.def.title}</b><span>${fmt(b)}</span></span><span class="cf-bar"><i style="--w:${Math.max(b / largestPile * 100, 2).toFixed(1)}%"></i></span><span class="cf-sub">${plural(n, ...p.def.unit)}${p.def.shrink ? ' to shrink' : ''}</span></span>${icon('chevr', 'cr')}</button>`).join('')}</div>
+      </section>
+      <section class="st-card" data-card="freed">
+        <div class="st-h"><h4>Freed with Roomy</h4><p>${month > 0 ? `${fmt(month)} in the last 30 days` : 'Nothing in the last 30 days'}</p></div>
+        <div class="fr-big"><b data-freed>${fmt(S.total)}</b><span>so far</span></div>
+        <div class="days">${days.map(x => `<i style="--h:${x.b ? Math.max(x.b / dayMax * 100, 4).toFixed(1) : 0}%"></i>`).join('')}</div>
+        <div class="days-ax">${[0, 7, 14, 21, 28].map(i => `<span style="left:${(i / 30 * 100 + 1.6).toFixed(1)}%">${days[i].d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span>`).join('')}</div>
+      </section>
+      <p class="st-note">${icon('cloud')}<span>iOS doesn’t tell apps which photos are only in iCloud. Sizes here are the full originals, so with Optimize iPhone Storage on, your iPhone may hold less than this.</span></p>
+      <p class="st-note">${icon('lock')}<span>Other apps’ sizes are private to iOS, so they’re counted together. Settings, General, iPhone Storage lists each app.</span></p>
+    </div>`;
+    stScroll.scrollTop = 0;
+
+    const devCard = stScroll.querySelector('[data-card="device"]');
+    let showDev;
+    const devRing = donut(devCard.querySelector('.donut'), device, (s, total) => s
+      ? `<span class="k" style="color:var(${s.color === '--st-free' ? '--muted' : s.color})">${s.title}</span><b>${fmt(s.bytes)}</b><span class="c-muted">${pct(s.bytes, total)}</span>`
+      : `<b class="xl">${Math.round(USED / TOTAL * 100)}%</b><span class="c-muted">used</span>`, id => showDev(id));
+    showDev = wireLegend(devCard, devRing);
+    const kindCard = stScroll.querySelector('[data-card="kinds"]');
+    let showKind;
+    const kindRing = donut(kindCard.querySelector('.donut'), kinds, s => s
+      ? `<span class="k" style="color:var(${s.color})">${s.title}</span><b>${fmt(s.bytes)}</b><span class="c-muted">${plural(s.count, 'item', 'items')}</span>`
+      : `<span class="c-muted">In total</span><b>${fmt(library)}</b><span class="c-muted">${plural(S.scanned, 'item', 'items')}</span>`, id => showKind(id));
+    showKind = wireLegend(kindCard, kindRing);
+
+    const yCard = stScroll.querySelector('[data-card="years"]');
+    yCard?.addEventListener('click', e => {
+      const b = e.target.closest('[data-y]');
+      if (!b) return;
+      haptic();
+      const on = !b.classList.contains('on');
+      yCard.querySelectorAll('[data-y]').forEach(x => x.classList.toggle('on', on && x === b));
+      yCard.classList.toggle('has-sel', on);
+      const y = years.find(x => String(x.y) === b.dataset.y);
+      yCard.querySelector('[data-ycap]').textContent = on ? `${y.y}: ${plural(y.c, 'item', 'items')}, ${fmt(y.b)}` : `Biggest year: ${biggest.y}, ${fmt(biggest.b)}`;
+    });
+    return [devRing, kindRing];
+  };
+
+  const openStorage = async () => {
+    const rings = buildStorage();
+    storageSheet.w.classList.remove('revealed');
+    for (const b of picker?.querySelectorAll('button') || []) b.setAttribute('aria-current', String(b.dataset.go === 'storage'));
+    await openSheet(storageSheet, true);
+    storageSheet.w.classList.add('revealed');
+    haptic();
+    rings.forEach(r => r.reveal());
+  };
+  const closeStorage = async () => { await closeSheet(storageSheet); updatePicker() };
+  storageSheet.w.addEventListener('click', e => {
+    if (e.target.closest('[data-close]') || e.target.classList.contains('dim')) { haptic(); goTo('home'); return }
+    const go = e.target.closest('[data-go]');
+    if (go) { haptic(); goTo(go.dataset.go) }
+  });
+
+  /* ======================================================================
      Wiring
      ====================================================================== */
   ios.addEventListener('click', e => {
@@ -1126,6 +1366,12 @@
       goTo(go.dataset.go);
       return;
     }
+    if (e.target.closest('[data-storage]')) {
+      if (S.scanning || current !== 'home') return;
+      haptic();
+      goTo('storage');
+      return;
+    }
     const sc = e.target.closest('[data-scroll]');
     if (sc) { document.getElementById(sc.dataset.scroll)?.scrollIntoView({ behavior: still() ? 'auto' : 'smooth' }); return }
     if (e.target.closest('[data-noop]')) toast('That part of the app opens in Roomy itself. This preview covers the clean-up screens.');
@@ -1134,6 +1380,7 @@
     if (e.key !== 'Escape') return;
     if (alertBox.open) closeAlert(false);
     else if (rangeSheet.open) closeSheet(rangeSheet);
+    else if (storageSheet.open) goTo('home');
     else if (doneSheet.open) doneSheet.w.querySelector('[data-done]').click();
     else if (current !== 'home') goTo('home');
     else return;
@@ -1145,6 +1392,7 @@
     if (alertBox.open) closeAlert(false);
     await closeSheet(doneSheet);
     await closeSheet(rangeSheet);
+    await closeStorage();
     if (current !== 'home') await pop();
     S = null;
     reset();
