@@ -6,6 +6,7 @@ struct RoomyWidgetsBundle: WidgetBundle {
     var body: some Widget {
         RoomWidget()
         MemoriesWidget()
+        ScanActivityWidget()
     }
 }
 

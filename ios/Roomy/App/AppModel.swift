@@ -54,6 +54,8 @@ final class AppModel {
     @ObservationIgnored private var removedDuringScan = Set<String>()
     @ObservationIgnored private var unsuggestedDuringScan = Set<String>()
     @ObservationIgnored private let cache = AnalysisCache()
+    /// The scan's progress on the Lock Screen and in the Dynamic Island.
+    @ObservationIgnored private let liveActivity = ScanLiveActivity()
     @ObservationIgnored private let defaults = UserDefaults.standard
     @ObservationIgnored private var libraryChanged = false
     /// Roomy's own deletes, favourites and compressions also notify the change watcher. Those are already
@@ -119,6 +121,7 @@ final class AppModel {
     /// The app came to the front: catch up on anything that changed while it was away.
     func becameActive() {
         let before = access
+        liveActivity.appBecameActive(scanning: isScanning)
         refreshAccess()
         // Prices that failed to load offline get another try; otherwise just re-check access (renewals, refunds).
         Task { if store.loadState == .failed { await store.load() } else { await store.refresh() } }
@@ -154,6 +157,7 @@ final class AppModel {
         scanWorker = nil
         isScanning = false
         rescanWhenDone = false
+        liveActivity.scanCancelled()
     }
 
     /// Lets the person add photos to a limited selection without leaving the app.
@@ -217,6 +221,7 @@ final class AppModel {
         scanFraction = 0
         scanStage = .reading
         storage = DeviceStorage.current()
+        liveActivity.scanStarted(foundBytes: showsPartialResults ? 0 : result.reclaimableBytes, personWaiting: showsPartialResults)
         let engine = ScanEngine(cache: cache, keepForever: keepForever, range: scanRange)
         // The heavy work runs on a background task and streams progress back.
         // This outer task stays on the main actor, so `self` is never touched
@@ -241,6 +246,7 @@ final class AppModel {
             self.scanFraction = 1
             self.lastScan = Date()
             self.scanWorker = nil
+            self.liveActivity.scanFinished(foundBytes: self.result.reclaimableBytes, items: self.result.orderedIds.count)
             self.publishWidgets()
             if self.rescanWhenDone { self.scan(force: true) }
         }
@@ -259,6 +265,7 @@ final class AppModel {
         scanStage = progress.stage
         scanFraction = max(scanFraction, progress.fraction)
         if showsPartialResults, let partial = progress.partial { result = reconciled(partial) }
+        liveActivity.progress(stage: .init(progress.stage), fraction: scanFraction, foundBytes: result.reclaimableBytes)
     }
 
     /// A scan's results, minus anything deleted, favourited or kept forever since the scan started.

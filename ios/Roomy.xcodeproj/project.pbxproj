@@ -403,6 +403,7 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Roomy saves the smaller copy when you compress a video or keep a Live Photo as a still.";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Roomy looks at your photos and videos on this device to find look-alikes, blurry shots and old screenshots. Nothing is uploaded, and nothing is deleted unless you confirm it.";
+				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -443,6 +444,7 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Roomy saves the smaller copy when you compress a video or keep a Live Photo as a still.";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Roomy looks at your photos and videos on this device to find look-alikes, blurry shots and old screenshots. Nothing is uploaded, and nothing is deleted unless you confirm it.";
+				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;

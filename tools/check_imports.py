@@ -9,6 +9,7 @@ rules={
  'CoreImage':r'\bCI(Image|Filter|Context|Vector)\b|CIFilter\.',
  'StoreKit':r'\bProduct\b|(?<!SwiftUI\.)\bTransaction\b|\bAppStore\b|manageSubscriptionsSheet|refundRequestSheet|offerCodeRedemption|VerificationResult|SubscriptionStoreView|requestReview',
  'WidgetKit':r'\bWidgetCenter\b|\bTimelineProvider\b|\bWidgetConfiguration\b',
+ 'ActivityKit':r'\bActivity(Attributes|Content|Configuration|AuthorizationInfo|UIDismissalPolicy)\b|\bActivity<|\bDynamicIsland\b',
  'AppIntents':r'\bAppIntent\b|AppShortcut|IntentResult',
  'UIKit':r'\bUI(Application|Image\b|Color|Window|ViewController|View\b|TraitCollection|ImpactFeedback|NotificationFeedback|SelectionFeedback|Device|Screen|UserInterfaceStyle|GraphicsImageRenderer|Font)\w*',
  'XCTest':r'\bXCTest\w*|XCTAssert',
