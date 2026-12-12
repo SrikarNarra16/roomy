@@ -45,6 +45,8 @@ final class AppModel {
     var hapticsOn: Bool { didSet { defaults.set(hapticsOn, forKey: Keys.haptics) } }
     var cloudProvider: String { didSet { defaults.set(cloudProvider, forKey: Keys.cloud) } }
     private(set) var keepForever: Set<String>
+    /// Photos the person said aren't private, so the private-photo finder leaves them out.
+    private(set) var notPrivate: Set<String>
 
     let store = Store()
 
@@ -73,7 +75,7 @@ final class AppModel {
         static let onboarded = "onboarded", haptics = "haptics", cloud = "cloudProvider", keep = "keepForever"
         static let freed = "totalFreed", streak = "streak", lastClean = "lastCleanDay"
         static let reviewed = "reviewedToday", reviewedDay = "reviewedDay", range = "scanRange"
-        static let freedLog = "freedLog"
+        static let freedLog = "freedLog", notPrivate = "notPrivate"
     }
 
     init() {
@@ -81,6 +83,7 @@ final class AppModel {
         hapticsOn = defaults.object(forKey: Keys.haptics) as? Bool ?? true
         cloudProvider = defaults.string(forKey: Keys.cloud) ?? "iCloud"
         keepForever = Set(defaults.stringArray(forKey: Keys.keep) ?? [])
+        notPrivate = Set(defaults.stringArray(forKey: Keys.notPrivate) ?? [])
         if let data = defaults.data(forKey: Keys.range), let range = try? JSONDecoder().decode(ScanRange.self, from: data) {
             scanRange = range
         } else {
@@ -437,6 +440,38 @@ final class AppModel {
     func unfavorite(_ id: String) async {
         await performingOwnChanges { await PhotoLibrary.setFavorite(id, false) }
         if var item = result.items[id] { item.isFavorite = false; result.items[id] = item }
+    }
+
+    // MARK: - Private photos
+
+    /// Photos of ID documents and cards the scan found, newest first, leaving out any the person kept.
+    var privateIds: [String] {
+        PrivateDocs.ids(result.privateKinds.keys.compactMap { result.items[$0] }, kinds: result.privateKinds,
+                        notPrivate: notPrivate)
+    }
+
+    func privateKind(_ id: String) -> PrivateDocs.Kind { result.privateKinds[id] ?? .none }
+
+    /// Moves photos to the Hidden album. Free, and not counted against the free 1 GB, because it moves photos
+    /// rather than freeing room. Returns how many were hidden.
+    @discardableResult
+    func hide(_ ids: [String]) async -> Int {
+        let unique = Array(Set(ids))
+        guard !unique.isEmpty else { return 0 }
+        let hidden = await performingOwnChanges { await PhotoLibrary.setHidden(unique) }
+        guard !hidden.isEmpty else { return 0 }
+        // Scans don't read the Hidden album, so the photos leave the results as they would on the next scan.
+        let gone = Set(hidden)
+        result.remove(gone)
+        if isScanning { removedDuringScan.formUnion(gone) }
+        publishWidgets()
+        return hidden.count
+    }
+
+    /// The person says these aren't private, so the finder stops offering them.
+    func markNotPrivate(_ ids: [String]) {
+        notPrivate.formUnion(ids)
+        defaults.set(Array(notPrivate), forKey: Keys.notPrivate)
     }
 
     // MARK: - Free scan, paid clean

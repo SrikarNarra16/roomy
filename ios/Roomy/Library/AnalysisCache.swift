@@ -27,6 +27,8 @@ struct Analysis: Codable, Sendable {
     var screenshotKind: String?
     /// Raw value of `Forwards.Kind`, for photos that look saved from a chat (see `Forwards.isCandidate`).
     var forwardKind: String?
+    /// Raw value of `PrivateDocs.Kind` for photos and screenshots, "NONE" once checked and nothing was found.
+    var privateKind: String?
     /// Vision feature print as little-endian Float32, only for photos taken close in time to another.
     var feature: Data?
     /// 64-bit difference hash, stored as signed bits for the property list. A fallback for look-alikes

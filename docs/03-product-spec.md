@@ -55,6 +55,15 @@ with room made + Recap card.
 6. **Live progress**: Live Activity and Dynamic Island on iPhone, ongoing notification on Android, while scanning or compressing.
 7. **Interactive widgets** and **Shortcuts / Siri** ("Clean my screenshots").
 8. **Protected memories**: favourites, hidden items and photos you mark "keep forever" are never suggested.
+9. **Private photos**: finds photos of ID documents and cards (Aadhaar, PAN, passport, driving licence,
+   voter ID, bank cards, account details) and offers to move them to the Hidden album, which Photos locks with
+   Face ID. Text is read on the phone; screenshots and chat-saved photos reuse the text already read, and other
+   photos are read again carefully only when Vision says they look like a document. Every rule needs two
+   signals (a title and a field, or a number whose check digit is valid plus words that go with it: Verhoeff
+   for Aadhaar, Luhn for cards), so a chat that says "link your Aadhaar" isn't flagged. Thumbnails are blurred
+   until shown. All are marked; "Not private" drops them for good. Hiding is free and doesn't count toward
+   the free 1 GB, because it frees no room. Nothing is deleted, and a private photo never goes in the one-tap
+   Forwards pile. Rules in `PrivateDocs` (Swift and Kotlin), tested in both.
 
 ## Later (v1.x)
 Private vault, contacts merge, natural-language photo search, family-shared libraries, Apple Watch streak.

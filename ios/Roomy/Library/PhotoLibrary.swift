@@ -141,6 +141,21 @@ enum PhotoLibrary {
             PHAssetChangeRequest(for: asset).isFavorite = favorite
         }
     }
+
+    /// Moves photos to the Hidden album, which Photos locks with Face ID. Nothing is deleted or uploaded.
+    /// Returns the ids that were hidden, or an empty list when Photos refused.
+    static func setHidden(_ ids: [String]) async -> [String] {
+        let found = assets(withIds: ids)
+        guard !found.isEmpty else { return [] }
+        do {
+            try await PHPhotoLibrary.shared().performChanges {
+                for asset in found { PHAssetChangeRequest(for: asset).isHidden = true }
+            }
+            return found.map(\.localIdentifier)
+        } catch {
+            return []
+        }
+    }
 }
 
 /// Device storage, as Settings reports it.

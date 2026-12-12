@@ -61,10 +61,12 @@ enum Analyzer {
     }
 
     /// Sharpness, brightness and, when asked, a feature print, face quality, screenshot text and, for photos
-    /// that look saved from a chat, whether their text makes them a greeting, meme or quote.
+    /// that look saved from a chat, whether their text makes them a greeting, meme or quote. With
+    /// `wantPrivateCheck`, it also says whether the photo shows an ID document or card: the text already read
+    /// is checked first, and a photo that looks like a document is read again more carefully at a larger size.
     /// Synchronous so it can run inside an autorelease pool; returns the image for the async aesthetics pass.
     static func basic(_ asset: PHAsset, wantFeature: Bool, wantFaces: Bool, isScreenshot: Bool,
-                      wantForwardText: Bool = false) -> (Analysis, CGImage)? {
+                      wantForwardText: Bool = false, wantPrivateCheck: Bool = false) -> (Analysis, CGImage)? {
         autoreleasepool {
             let readsText = isScreenshot || wantForwardText
             guard let image = loadImage(asset, maxSide: isScreenshot ? 1200 : (wantForwardText ? 1024 : 512)),
@@ -82,9 +84,12 @@ enum Analyzer {
             let textRequest = VNRecognizeTextRequest()
             textRequest.recognitionLevel = .fast
             textRequest.usesLanguageCorrection = false
+            let documentRequest = VNDetectDocumentSegmentationRequest()
+            let looksForDocument = wantPrivateCheck && !isScreenshot
             if wantFeature { requests.append(featureRequest) }
             if wantFaces { requests.append(faceRequest) }
             if readsText { requests.append(textRequest) }
+            if looksForDocument { requests.append(documentRequest) }
             if !requests.isEmpty {
                 try? VNImageRequestHandler(cgImage: image, options: [:]).perform(requests)
             }
@@ -98,24 +103,48 @@ enum Analyzer {
                 let q = (faceRequest.results ?? []).compactMap(\.faceCaptureQuality).map(Double.init)
                 analysis.faceQuality = q.min()
             }
+            var privateKind = PrivateDocs.Kind.none
             if readsText {
                 let lines = (textRequest.results ?? []).compactMap { $0.topCandidates(1).first?.string }
                 let text = lines.joined(separator: " ")
                 if isScreenshot { analysis.screenshotKind = ScreenshotRules.classify(text).rawValue }
                 if wantForwardText { analysis.forwardKind = Forwards.classify(text, lines: lines.count).rawValue }
+                if wantPrivateCheck { privateKind = PrivateDocs.classify(lines.joined(separator: "\n")) }
             }
+            if looksForDocument, privateKind == .none,
+               let document = documentRequest.results?.first, document.confidence >= documentConfidence {
+                privateKind = readDocument(asset)
+            }
+            if wantPrivateCheck { analysis.privateKind = privateKind.rawValue }
             return (analysis, image)
         }
+    }
+
+    /// How sure Vision has to be that a photo shows a document or card before it is read again.
+    static let documentConfidence: Float = 0.6
+
+    /// Reads a photo that looks like a document carefully, at a size where card numbers are legible, and
+    /// says what kind of private document it is, if any. Runs only for the few photos that look like one.
+    private static func readDocument(_ asset: PHAsset) -> PrivateDocs.Kind {
+        guard let image = loadImage(asset, maxSide: 1600) else { return .none }
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.usesLanguageCorrection = false
+        try? VNImageRequestHandler(cgImage: image, options: [:]).perform([request])
+        let lines = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }
+        return PrivateDocs.classify(lines.joined(separator: "\n"))
     }
 
     /// Runs `basic` on a background queue so several photos can be measured at once without tying up
     /// Swift's shared worker threads, which the image loading would otherwise block while it waits.
     static func basicInBackground(_ asset: PHAsset, wantFeature: Bool, wantFaces: Bool,
-                                  isScreenshot: Bool, wantForwardText: Bool = false) async -> (Analysis, CGImage)? {
+                                  isScreenshot: Bool, wantForwardText: Bool = false,
+                                  wantPrivateCheck: Bool = false) async -> (Analysis, CGImage)? {
         await withCheckedContinuation { continuation in
             workQueue.async {
                 continuation.resume(returning: basic(asset, wantFeature: wantFeature, wantFaces: wantFaces,
-                                                     isScreenshot: isScreenshot, wantForwardText: wantForwardText))
+                                                     isScreenshot: isScreenshot, wantForwardText: wantForwardText,
+                                                     wantPrivateCheck: wantPrivateCheck))
             }
         }
     }

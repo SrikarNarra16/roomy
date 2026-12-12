@@ -7,6 +7,7 @@ enum Route: Hashable {
     case deck(DeckSource)
     case months
     case wrapped
+    case privatePhotos
 }
 
 /// Names, icons and nouns for each pile, shared by the home screen and the review screens.
@@ -237,6 +238,7 @@ struct HomeView: View {
             DeckView(source: source).zoomDestination("memories", in: zoom, enabled: !wide && source == zoomedDeck)
         case .months: MonthPickerView { push(.deck($0)) }
         case .wrapped: WrappedView()
+        case .privatePhotos: PrivatePhotosView()
         }
     }
 
@@ -277,6 +279,14 @@ struct HomeView: View {
                         .staggered(3, visible: $appeared)
                     piles.staggered(4, visible: $appeared)
                     LastScanLine().staggered(4, visible: $appeared)
+                    if !model.privateIds.isEmpty {
+                        Card(padding: 0) {
+                            RowLink(systemImage: "lock.shield", title: "Private photos",
+                                    subtitle: privateSubtitle) { show(.privatePhotos) }
+                        }
+                        .transition(.opacity)
+                        .staggered(4, visible: $appeared)
+                    }
 
                     SectionHeader(title: "Look back").staggered(5, visible: $appeared)
                     Card(padding: 0) {
@@ -326,6 +336,12 @@ struct HomeView: View {
     }
 
     private var year: Int { Calendar.current.component(.year, from: Date()) }
+
+    /// How many photos of ID documents and cards the scan found, and what Roomy can do with them.
+    private var privateSubtitle: String {
+        let n = model.privateIds.count
+        return "\(n) \(n == 1 ? "photo" : "photos") of IDs or cards you could hide"
+    }
 
     /// What's left of the free 1 GB, then what Pro adds. Mentions the free trial only when the App Store offers
     /// one to this person.

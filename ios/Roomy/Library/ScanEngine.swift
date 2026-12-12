@@ -24,6 +24,8 @@ struct ScanResult: Sendable {
     var screenshotKinds: [String: ScreenshotRules.Kind] = [:]
     /// Photos saved from chats whose text makes them a greeting, meme or quote.
     var forwardKinds: [String: Forwards.Kind] = [:]
+    /// Photos and screenshots that show an ID document or card. Offered for the Hidden album, never deleted.
+    var privateKinds: [String: PrivateDocs.Kind] = [:]
     var libraryBytes: Int64 = 0
     var selfieIds: Set<String> = []
     /// Why each suggested item was suggested, in plain words with the numbers and limits behind it.
@@ -94,7 +96,7 @@ struct ScanResult: Sendable {
         }
         orderedIds.removeAll { ids.contains($0) }
         selfieIds.subtract(ids)
-        for id in ids { reasons.removeValue(forKey: id) }
+        for id in ids { reasons.removeValue(forKey: id); privateKinds.removeValue(forKey: id) }
         groups = groups.compactMap { g in
             let keep = g.ids.filter { !ids.contains($0) }
             guard keep.count >= 2, !ids.contains(g.keepId) else { return nil }
@@ -220,6 +222,9 @@ struct ScanEngine {
                 if let raw = analysis.forwardKind, let kind = Forwards.Kind(rawValue: raw), kind != .none {
                     result.forwardKinds[item.id] = kind
                 }
+                if let raw = analysis.privateKind, let kind = PrivateDocs.Kind(rawValue: raw), kind != .none {
+                    result.privateKinds[item.id] = kind
+                }
             } else if item.kind == .photo {
                 result.unreadable += 1
             }
@@ -317,15 +322,18 @@ struct ScanEngine {
     private func analyse(_ asset: PHAsset, item: MediaItem, wantFeature: Bool, wantFaces: Bool) async -> Analysis? {
         let modified = PhotoLibrary.modified(asset)
         let wantForwardText = Forwards.isCandidate(item)
+        let wantPrivateCheck = item.kind == .photo
         if let cached = await cache.get(item.id, modified: modified),
            !wantFeature || cached.feature != nil || cached.dhashBits != nil,
            !item.isScreenshot || cached.screenshotKind != nil,
-           !wantForwardText || cached.forwardKind != nil {
+           !wantForwardText || cached.forwardKind != nil,
+           !wantPrivateCheck || cached.privateKind != nil {
             return cached
         }
         guard let basic = await Analyzer.basicInBackground(asset, wantFeature: wantFeature, wantFaces: wantFaces,
                                                            isScreenshot: item.isScreenshot,
-                                                           wantForwardText: wantForwardText) else { return nil }
+                                                           wantForwardText: wantForwardText,
+                                                           wantPrivateCheck: wantPrivateCheck) else { return nil }
         var analysis = basic.0
         analysis.modified = modified
         // Apple's aesthetics model is slower, so it runs for look-alikes (to pick the best shot) and for
@@ -379,7 +387,9 @@ struct ScanEngine {
         }
         result.piles[.expiredScreenshots] = Pile(kind: .expiredScreenshots, itemIds: expired.map(\.id),
                                                  reclaimableBytes: expired.reduce(0) { $0 + $1.bytes })
-        let forwards = Forwards.pile(result.orderedIds.compactMap { items[$0] }, kinds: result.forwardKinds)
+        // A forwarded photo of an ID card is private, not clutter, so it never goes in the one-tap pile.
+        let forwardKinds = result.forwardKinds.filter { result.privateKinds[$0.key] == nil }
+        let forwards = Forwards.pile(result.orderedIds.compactMap { items[$0] }, kinds: forwardKinds)
         result.piles[.forwards] = forwards
         for id in forwards.itemIds {
             guard let m = items[id], result.reasons[id] == nil else { continue }
