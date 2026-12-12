@@ -157,8 +157,30 @@
     article: () => `<rect width="100" height="100" fill="#fff"/><rect x="8" y="10" width="70" height="6" rx="2" fill="#1C1C1E"/><rect x="8" y="20" width="56" height="6" rx="2" fill="#1C1C1E"/>${lines(8, 34, 9, 84, 6.5)}`,
     settings: () => `<rect width="100" height="100" fill="#F2F2F7"/>${T(8, 16, 8, 700, 'Settings')}<rect x="6" y="24" width="88" height="70" rx="7" fill="#fff"/>
       ${[0, 1, 2, 3, 4].map(i => `<rect x="12" y="${30 + i * 13}" width="8" height="8" rx="2" fill="${['#FF9500', '#0A84FF', '#34C759', '#FF2D55', '#8E8E93'][i]}"/><rect x="25" y="${32.5 + i * 13}" width="${34 + (i * 7) % 20}" height="3" rx="1.5" fill="#C7C7CC"/>`).join('')}`,
+    // Images that chats save into Photos: greetings, quotes and memes (the Forwards pile).
+    greet: r => { const h = Math.floor(r() * 360), id = 'gr' + (++uid); const [a, b] = pick(r, [['Good', 'Morning'], ['Good', 'Night'], ['Happy', 'Sunday'], ['Have a', 'nice day']]);
+      return `<defs>${lg(id, [[0, `hsl(${h} 85% 66%)`], [1, `hsl(${(h + 40) % 360} 75% 46%)`]])}</defs><rect width="100" height="100" fill="url(#${id})"/>
+      ${[[16, 18, 9], [84, 22, 7], [14, 84, 8], [86, 82, 10], [50, 92, 6]].map(([x, y, rr]) => `<g fill="hsl(${(h + 180) % 360} 90% 88%)" opacity=".9">${[0, 72, 144, 216, 288].map(t => `<circle cx="${(x + Math.cos(t * Math.PI / 180) * rr * .55).toFixed(1)}" cy="${(y + Math.sin(t * Math.PI / 180) * rr * .55).toFixed(1)}" r="${(rr * .42).toFixed(1)}"/>`).join('')}<circle cx="${x}" cy="${y}" r="${(rr * .3).toFixed(1)}" fill="#FFD84D"/></g>`).join('')}
+      ${T(50, 46, 15, 800, a, '#fff', 'middle')}${T(50, 64, 15, 800, b, '#fff', 'middle')}${T(50, 76, 5.4, 600, pick(r, ['Have a blessed day', 'Sweet dreams', 'Stay happy', 'Enjoy your day']), '#fff', 'middle')}`; },
+    quote: r => `<rect width="100" height="100" fill="hsl(${200 + r() * 60} 30% ${14 + r() * 8}%)"/>${T(14, 40, 34, 800, '“', 'hsl(45 90% 62%)')}
+      ${T(50, 46, 7, 700, pick(r, ['Be kind,', 'Dream big,', 'Smile more,', 'Keep going,']), '#fff', 'middle')}${T(50, 57, 7, 700, pick(r, ['always.', 'work hard.', 'worry less.', 'every day.']), '#fff', 'middle')}
+      <rect x="38" y="68" width="24" height="1.4" rx=".7" fill="hsl(45 90% 62%)"/>${T(50, 79, 5, 500, 'Thought for the day', '#C9CDD6', 'middle')}`,
+    meme: r => `<rect width="100" height="100" fill="hsl(${r() * 360} 35% 62%)"/><circle cx="50" cy="54" r="20" fill="#F2C9A0"/><circle cx="43" cy="51" r="2.4" fill="#222"/><circle cx="57" cy="51" r="2.4" fill="#222"/>
+      <path d="M42 62 Q50 ${66 + r() * 4} 58 62" stroke="#222" stroke-width="2" fill="none" stroke-linecap="round"/><rect x="0" y="0" width="100" height="20" fill="rgba(0,0,0,.18)"/>
+      ${T(50, 14, 8, 900, pick(r, ['ME ON MONDAY', 'WHEN THE WIFI', 'ME AT 6 AM']), '#fff', 'middle')}${T(50, 93, 8, 900, pick(r, ['STILL TIRED', 'IS BACK', 'NOPE']), '#fff', 'middle')}`,
+    // Photos of ID documents and cards (Private photos). Drawn generic, with no real marks or numbers.
+    idcard: r => `<rect width="100" height="100" fill="#D9DDE3"/><rect x="8" y="22" width="84" height="56" rx="5" fill="#FBFBF8"/><rect x="8" y="22" width="84" height="9" rx="5" fill="hsl(${20 + r() * 20} 80% 58%)"/><rect x="8" y="27" width="84" height="4" fill="hsl(${20 + r() * 20} 80% 58%)"/>
+      ${T(50, 29, 4.6, 700, 'IDENTITY CARD', '#fff', 'middle')}<rect x="14" y="36" width="20" height="25" rx="2" fill="#C9CED6"/><circle cx="24" cy="45" r="5" fill="#9AA2AE"/><path d="M16 61 Q24 51 32 61Z" fill="#9AA2AE"/>
+      ${lines(40, 39, 4, 44, 5.5, '#B8BDC6')}${T(50, 72, 6.4, 700, 'XXXX XXXX ' + (1000 + Math.floor(r() * 8999)), '#1C1C1E', 'middle')}`,
+    taxcard: r => `<rect width="100" height="100" fill="#CFD6DE"/><rect x="8" y="22" width="84" height="56" rx="5" fill="hsl(${190 + r() * 20} 45% 86%)"/>${T(14, 33, 4.8, 700, 'TAX ID CARD', '#1C3D5A')}
+      <rect x="70" y="36" width="16" height="20" rx="2" fill="#B5C2CF"/><circle cx="78" cy="43" r="4" fill="#8C9BAA"/>${lines(14, 40, 3, 46, 6, '#9FB0C0')}${T(14, 70, 6.6, 700, 'ABCDE' + (1000 + Math.floor(r() * 8999)) + 'F', '#1C1C1E')}`,
+    bankcard: r => { const id = 'bc' + (++uid); return `<rect width="100" height="100" fill="#E4E2DE"/><defs>${lg(id, [[0, `hsl(${215 + r() * 40} 45% 30%)`], [1, `hsl(${245 + r() * 40} 40% 16%)`]], 1, 1)}</defs><rect x="8" y="24" width="84" height="54" rx="6" fill="url(#${id})"/>
+      <rect x="15" y="38" width="12" height="9" rx="2" fill="#E8C66A"/>${T(15, 62, 7, 600, '•••• •••• •••• ' + (1000 + Math.floor(r() * 8999)), '#fff')}${T(15, 71, 4.4, 500, 'VALID THRU 08/29', '#C9CDD6')}<circle cx="78" cy="68" r="5" fill="#EB5757" opacity=".9"/><circle cx="84" cy="68" r="5" fill="#F2C94C" opacity=".85"/>`; },
+    passport: r => `<rect width="100" height="100" fill="#D6D2CA"/><rect x="24" y="10" width="52" height="80" rx="4" fill="hsl(${215 + r() * 20} 45% ${22 + r() * 6}%)"/>
+      ${T(50, 28, 6.2, 700, 'PASSPORT', '#E6C77A', 'middle')}<circle cx="50" cy="52" r="11" fill="none" stroke="#E6C77A" stroke-width="1.4"/><path d="M39 52h22M50 41v22M42 46q8 4 16 0M42 58q8-4 16 0" stroke="#E6C77A" stroke-width=".9" fill="none"/>`,
   };
   const shot = (kind, seed = 1) => `<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${(SHOTS[kind] || SHOTS.article)(rand(seed * 13 + 5))}</svg>`;
+  window.roomyShot = shot;
 
   /* ======================================================================
      Set-up
@@ -226,6 +248,8 @@
     { id: 'lookalikes', title: 'Look-alikes', icon: 'similar', count: 214, unit: ['extra', 'extras'], bytes: 1.6 * GB, noun: 'photos' },
     { id: 'blurry', title: 'Blurry and dark', icon: 'aperture', count: 96, unit: ['photo', 'photos'], bytes: 412 * MB, smart: true, noun: 'photos', show: 15,
       explain: 'Shots that are out of focus, shaky or almost black. Tap to unmark any you want to keep. Hold to look closer.' },
+    { id: 'forwards', title: 'Forwards', icon: 'bubbles', count: 148, unit: ['image', 'images'], bytes: 186 * MB, smart: true, noun: 'photos', show: 15,
+      explain: 'Greetings, memes and quotes saved from chats. They’re all marked, so one tap clears them. Tap to unmark any you want to keep.' },
     { id: 'screens', title: 'Screenshots', icon: 'phone', count: 486, unit: ['screenshot', 'screenshots'], bytes: 702 * MB, noun: 'photos', show: 18,
       explain: 'Every screenshot, oldest first. Tap the ones you no longer need.' },
     { id: 'expired', title: 'Old screenshots', icon: 'clockx', count: 61, unit: ['screenshot', 'screenshots'], bytes: 94 * MB, smart: true, noun: 'photos', show: 15, legend: true,
@@ -235,6 +259,10 @@
     { id: 'live', title: 'Live Photos', icon: 'live', count: 312, unit: ['photo', 'photos'], bytes: 974 * MB, shrink: 'Make stills', noun: 'photos', show: 18,
       explain: 'Keep as stills drops the moving part and keeps the photo, with your edits.' },
   ];
+  const PRIVATE = [['pv0', 'idcard', 3, 'ID card'], ['pv1', 'taxcard', 5, 'Tax ID card'], ['pv2', 'bankcard', 8, 'Bank card'], ['pv3', 'passport', 4, 'Passport']]
+    .map(([id, shot, seed, label]) => ({ id, shot, seed, label, sel: true }));
+  // The sample's photo pace: what it added each day lately, for the space forecast.
+  const PACE_DAY = 6.9 * GB / 30;
   const MEMORIES = [['beach', 7, 1], ['cake', 2, 3], ['mountains', 4, 4], ['portrait', 9, 5], ['city', 5, 7], ['food', 6, 9]];
 
   const largest = (total, weights) => {
@@ -288,6 +316,7 @@
         legendLeft[li]--;
         it.kind = LEGEND[li][0]; it.shot = it.kind === 'other' ? 'article' : it.kind; it.seed = 80 + i;
       }
+      else if (def.id === 'forwards') { it.shot = ['greet', 'quote', 'greet', 'meme', 'greet', 'quote'][i % 6]; it.seed = 140 + i * 3 }
       else if (def.id === 'videos') { it.k = ['beach', 'city', 'mountains', 'portrait', 'sunset', 'forest', 'cake', 'dunes', 'snow'][i]; it.seed = 90 + i; it.dur = Math.max(20, Math.round(it.bytes / (110 * MB) * 60)) }
       else { it.k = KINDS[(i * 5) % KINDS.length]; it.seed = 120 + i; it.live = true }
       p.items.push(it);
@@ -320,6 +349,9 @@
     S = {
       f, range: rangeId, piles: DEFS.map(d => makePile(d, f)), scanned: Math.round(SCANNED * f),
       total: S ? S.total : FREED_BEFORE, scanning: false,
+      // The Sunday tidy's picks are fixed when the scan runs: this week's look-alike extras and screenshots.
+      week: null, tidySel: null,
+      priv: PRIVATE.slice(0, Math.max(1, Math.round(PRIVATE.length * f))).map(x => ({ ...x })), privSel: null,
       memories: MEMORIES.map(([k, seed, ago], i) => ({ k, seed, bytes: (3.1 + i * .43) * MB, date: new Date(now.getFullYear() - ago, now.getMonth(), now.getDate()) })),
     };
   };
@@ -390,6 +422,36 @@
   const usedNow = () => Math.max(0, USED - cleared());
   const freeNow = () => TOTAL - usedNow();
   const freePct = () => Math.round(freeNow() / TOTAL * 100);
+  // Like the app's SpaceForecast: when the free space runs out at the photo pace of late. Home mentions it
+  // only when it's six months or less away, in red at 30 days or less; clearing pushes it back.
+  const fullInDays = () => Math.max(1, Math.round(freeNow() / PACE_DAY));
+  const daysPhrase = d => d <= 1 ? 'about a day' : d < 60 ? `about ${d} days` : d < 730 ? `about ${Math.round(d / 30.44)} months` : 'more than 2 years';
+  const forecastEl = $('#forecast');
+  const paintForecast = () => {
+    const d = fullInDays();
+    forecastEl.hidden = d > 180;
+    forecastEl.classList.toggle('soon', d <= 30);
+    forecastEl.querySelector('span').textContent = `Full in ${daysPhrase(d)} at your photo pace`;
+  };
+
+  // Sunday tidy: this week's look-alike extras, then screenshots, at most 60. Extras come marked, because
+  // Roomy keeps the best shot of each set; screenshots wait for a tap.
+  const tidyPicks = () => {
+    const la = pileById('lookalikes'), sc = pileById('screens');
+    if (!S.week) S.week = new Set([...la.groups.slice(0, 3).flatMap(g => g.items.filter((it, i) => i !== g.best)), ...sc.items.slice(0, 9)].map(it => it.id));
+    const extras = la.groups.flatMap(g => g.items.filter((it, i) => i !== g.best && S.week.has(it.id)));
+    const shots = sc.items.filter(it => S.week.has(it.id));
+    return { extras, shots, all: [...extras, ...shots].slice(0, 60) };
+  };
+  const tidyCard = $('#tidy-card'), tidySub = $('#tidy-sub'), privCard = $('#private-card'), privSub = $('#private-sub');
+  const paintRows = () => {
+    const t = tidyPicks().all;
+    tidyCard.hidden = S.scanning || !t.length;
+    tidySub.textContent = `${num(t.length)} from this week · ${fmt(t.reduce((a, it) => a + it.bytes, 0))}`;
+    const n = S.priv.length;
+    privCard.hidden = S.scanning || !n;
+    privSub.textContent = `${plural(n, 'photo', 'photos')} of IDs or cards you could hide`;
+  };
   const ring = { cf: $('.ring .cf'), fr: $('.ring .fr'), btn: $('button.ring') };
   const drawRings = (scanning = false) => {
     const free = freeNow() / TOTAL * 100, canFree = scanning ? 0 : Math.min(reclaimable() / TOTAL * 100, 100 - free);
@@ -424,6 +486,8 @@
     }
     words.detail.hidden = false;
     drawRings();
+    paintForecast();
+    paintRows();
     setReadout(rec < 1e6 ? 'The sample library is all tidy.' : `<b>${fmt(rec)}</b> ready to clear in the sample library`, 1);
     const range = RANGES.find(x => x[0] === S.range);
     $('#range-title').textContent = range[1];
@@ -443,7 +507,7 @@
   /* ---------- Scan ---------- */
   const scanbox = $('#scanbox'), storage = $('#storage'), pbar = $('#pbar'), dots = $$('#dots i'), stageEl = $('#stage'), scanPct = $('#scanpct');
   const STAGES = ['Reading your library', 'Checking photos on your iPhone', 'Finding look-alikes'];
-  const DONE_AT = { screens: .34, expired: .46, videos: .56, live: .66, blurry: .82, lookalikes: 1 };
+  const DONE_AT = { screens: .34, expired: .46, videos: .56, live: .66, forwards: .74, blurry: .82, lookalikes: 1 };
   let scanRaf = 0, scanResolve = null, started = false, io = null, firstScan = true;
   const scanBtns = $$('.scan-btn', home), lastScanEl = $('#last-scan');
   let lastScan = Date.now() - 5 * 60e3;
@@ -534,6 +598,7 @@
     words.headline.textContent = 'Scanning';
     words.headline.dataset.b = '0';
     words.detail.hidden = true;
+    tidyCard.hidden = privCard.hidden = true;
     drawRings(true);
     scanFrame(0, loading);
     paintLastScan(true);
@@ -610,9 +675,11 @@
       rw.innerHTML = `<span class="run">${tiles}</span><span class="run">${tiles}</span>`;
     });
   };
+  // Six tiles, two by three. Old screenshots are a part of Screenshots, so they don't get their own.
+  const chipPiles = () => S.piles.filter(p => p.def.id !== 'expired');
   const buildChips = () => {
     th.counts = {};
-    thPiles.innerHTML = S.piles.map(p => {
+    thPiles.innerHTML = chipPiles().map(p => {
       const cover = pileItems(p)[0];
       th.counts[p.def.id] = 0;
       return `<div class="chip" data-c="${p.def.id}"><span class="ci">${icon(p.def.icon)}${cover ? `<span class="cv">${artOf(cover)}</span>` : ''}</span><span class="ct"><span class="nm">${p.def.title}</span><span class="n">Looking</span></span></div>`;
@@ -627,8 +694,8 @@
       const f = pileShare(p.def.id, pct), id = p.def.id;
       found += saving(p) * f;
       const n = Math.round(remain(p).count * f);
-      if (n !== th.counts[id]) {
-        const chip = thq(`[data-c="${id}"]`);
+      const chip = thq(`[data-c="${id}"]`);
+      if (chip && n !== th.counts[id]) {
         const was = th.counts[id];
         th.counts[id] = n;
         chip.querySelector('.n').textContent = n ? num(n) : 'Looking';
@@ -656,7 +723,7 @@
   const finishTheater = () => {
     if (!th.open || th.finished) return;
     th.finished = th.said = true;
-    for (const p of S.piles) {
+    for (const p of chipPiles()) {
       const chip = thq(`[data-c="${p.def.id}"]`), n = remain(p).count;
       chip.querySelector('.n').textContent = n ? num(n) : 'All clear';
       chip.classList.toggle('has', n > 0);
@@ -742,7 +809,7 @@
     const on = picker.querySelector('[aria-current="true"]');
     if (on) picker.scrollTo({ left: on.offsetLeft - picker.clientWidth / 2 + on.offsetWidth / 2, behavior: still() ? 'auto' : 'smooth' });
   };
-  const originOf = id => id === 'deck' ? $('.memories', home) : $(`[data-pile="${id}"]`, tilesEl);
+  const originOf = id => id === 'deck' ? $('.memories', home) : $(`[data-pile="${id}"]`, tilesEl) || $(`.i-card:not([hidden]) [data-go="${id}"]`, home);
   const rectIn = node => {
     let t = 0, l = 0, n = node;
     while (n && n !== homeScroll) { t += n.offsetTop; l += n.offsetLeft; n = n.offsetParent }
@@ -1013,6 +1080,184 @@
     return v;
   };
 
+  /* ---------- Sunday tidy (TidyView) ---------- */
+  const buildTidy = () => {
+    const v = el(`<section class="view" data-view="tidy" aria-label="Sunday tidy" hidden>
+      ${navbar('Sunday tidy', `<button class="glass link press" type="button" data-all>Select all</button>`)}
+      <div class="scroll"><div class="big-title" role="heading" aria-level="2">Sunday tidy</div>
+        <div class="col" style="padding-top:8px;padding-bottom:150px">
+          <p class="t-sub explain" style="margin:0">What this week left behind. A couple of minutes now keeps your library from piling up.</p>
+          <div data-secs style="display:contents"></div>
+          <div class="i-card remind"><span class="tx"><span class="t-body">Remind me on Sundays</span><span class="t-foot c-muted">A notification at 10 in the morning. Set on your iPhone, nothing is sent.</span></span><button type="button" class="switch" role="switch" aria-checked="false" aria-label="Remind me on Sundays" data-remind></button></div>
+        </div></div>
+      ${confirmBar('')}
+    </section>`);
+    const picks = () => tidyPicks();
+    const marked = () => picks().all.filter(it => S.tidySel.has(it.id));
+    const sec = (title, cap, items) => items.length ? `<div class="tidy-sec"><div class="hd"><b>${title}</b><span>${fmt(items.reduce((a, it) => a + it.bytes, 0))}</span></div><p>${cap}</p>
+      <div class="grid3">${items.map((it, i) => thumb({ ...it, sel: S.tidySel.has(it.id), live: false, label: `${title}, ${i + 1}` })).join('')}</div></div>` : '';
+    const paintBar = () => {
+      const m = marked(), b = m.reduce((a, it) => a + it.bytes, 0), all = picks().all;
+      v.querySelector('[data-count]').textContent = `${num(m.length)} selected`;
+      v.querySelector('[data-sub]').textContent = m.length ? `${fmt(b)} · kept in Recently Deleted for 30 days` : 'Nothing selected';
+      const del = v.querySelector('[data-delete]');
+      del.disabled = !m.length;
+      del.className = `ipill press ${m.length ? 'danger' : 'neutral'}`;
+      const sa = v.querySelector('[data-all]');
+      sa.textContent = all.length && m.length === all.length ? 'Clear' : 'Select all';
+      sa.disabled = !all.length;
+      v.querySelector('.confirm').hidden = !all.length;
+    };
+    const draw = () => {
+      // Extras come marked, because Roomy kept the best of each set; screenshots wait for a tap.
+      if (!S.tidySel) S.tidySel = new Set(picks().extras.map(it => it.id));
+      const { extras, shots } = picks();
+      v.querySelector('[data-secs]').innerHTML = (extras.length || shots.length)
+        ? sec('Look-alikes', 'Extra shots. Roomy kept the best of each set, so these come marked.', extras) + sec('Screenshots', 'Tap the ones you’re done with.', shots)
+        : `<div class="i-card" style="text-align:center"><span class="t-body">All tidy</span><p class="t-foot c-muted" style="margin:4px 0 0">Nothing from this week is waiting to be cleared.</p></div>`;
+      paintBar();
+    };
+    const find = id => picks().all.find(it => it.id === id);
+    v.addEventListener('click', async e => {
+      if (e.target.closest('[data-all]')) {
+        const all = picks().all, every = all.every(it => S.tidySel.has(it.id));
+        for (const it of all) every ? S.tidySel.delete(it.id) : S.tidySel.add(it.id);
+        haptic();
+        draw();
+        return;
+      }
+      const sw = e.target.closest('[data-remind]');
+      if (sw) {
+        const on = sw.getAttribute('aria-checked') !== 'true';
+        sw.setAttribute('aria-checked', String(on));
+        haptic();
+        if (on) toast('In the app, Roomy asks to send notifications, then reminds you every Sunday at 10 am.');
+        return;
+      }
+      if (e.target.closest('[data-delete]')) {
+        const m = marked();
+        if (!m.length) return;
+        const ok = await ask(`Allow “Roomy” to delete ${plural(m.length, 'photo', 'photos')}?`);
+        if (!ok) return;
+        const ids = new Set(m.map(it => it.id)), bytes = m.reduce((a, it) => a + it.bytes, 0);
+        const la = pileById('lookalikes'), sc = pileById('screens');
+        for (const g of la.groups) {
+          const best = g.items[g.best];
+          g.items = g.items.filter(it => !ids.has(it.id));
+          g.best = Math.max(0, g.items.indexOf(best));
+        }
+        la.groups = la.groups.filter(g => g.items.length > 1);
+        sc.items = sc.items.filter(it => !ids.has(it.id));
+        for (const id of ids) S.tidySel.delete(id);
+        for (const p of [la, sc]) { views[p.def.id]?.redraw?.(); setTile(p, false) }
+        draw();
+        settleHome(true);
+        await openDone({ bytes, count: m.length, verb: 'clearing', noun: ['item', 'items'] });
+        return;
+      }
+      const b = e.target.closest('.th');
+      if (!b || peek.fired) { peek.fired = false; return }
+      const id = b.dataset.id, on = !S.tidySel.has(id);
+      on ? S.tidySel.add(id) : S.tidySel.delete(id);
+      haptic();
+      b.classList.toggle('sel', on);
+      b.setAttribute('aria-pressed', on);
+      paintBar();
+    });
+    holdable(v, find);
+    v.redraw = draw;
+    v.onShow = draw;
+    draw();
+    watchTitle(v);
+    return v;
+  };
+
+  /* ---------- Private photos (PrivatePhotosView) ---------- */
+  const buildPrivate = () => {
+    let shown = false;
+    const v = el(`<section class="view" data-view="private" aria-label="Private photos" hidden>
+      ${navbar('Private photos', `<button class="glass link press" type="button" data-show aria-pressed="false">${icon('eye')}<span>Show</span></button>`)}
+      <div class="scroll"><div class="big-title" role="heading" aria-level="2">Private photos</div>
+        <div class="col" style="padding-top:8px;padding-bottom:200px">
+          <p class="t-sub explain" style="margin:0">Roomy read these on your iPhone and they look like ID documents or cards. Move them to the Hidden album, which Photos locks with Face ID. Nothing is deleted, and nothing leaves your iPhone.</p>
+          <div class="grid3" data-grid></div>
+        </div></div>
+      <div class="confirm stack">
+        <button class="ibtn accent press" type="button" data-hide>${icon('eyeoff')}<span>Move to Hidden</span></button>
+        <button class="ibtn ghost press" type="button" data-notpriv>Not private</button>
+        <span class="t-cap c-muted">Free, and doesn’t use your free cleaning.</span>
+      </div>
+    </section>`);
+    const marked = () => S.priv.filter(it => S.privSel.has(it.id));
+    const paintBar = () => {
+      const n = marked().length;
+      v.querySelector('[data-hide] span').textContent = n ? `Move ${num(n)} to Hidden` : 'Move to Hidden';
+      v.querySelector('[data-hide]').disabled = !n;
+      v.querySelector('[data-notpriv]').disabled = !n;
+      v.querySelector('.confirm').hidden = !S.priv.length;
+      v.querySelector('[data-show]').disabled = !S.priv.length;
+    };
+    const draw = () => {
+      if (!S.privSel) S.privSel = new Set(S.priv.map(it => it.id));
+      v.querySelector('[data-grid]').innerHTML = S.priv.length
+        ? S.priv.map(it => thumb({ ...it, sel: S.privSel.has(it.id), label: `${it.label}, ${shown ? 'shown' : 'blurred'}` }, ` priv${shown ? '' : ' veil'}`).replace('</button>', `${shown ? '' : `<span class="lockb">${icon('lock')}</span>`}</button>`)).join('')
+        : '';
+      if (!S.priv.length) v.querySelector('[data-grid]').outerHTML = `<div class="i-card" style="text-align:center" data-grid><span class="t-body">Nothing private found</span><p class="t-foot c-muted" style="margin:4px 0 0">Roomy found no photos of ID documents or cards in what it scanned.</p></div>`;
+      paintBar();
+    };
+    const find = id => S.priv.find(it => it.id === id);
+    const drop = ids => {
+      S.priv = S.priv.filter(it => !ids.has(it.id));
+      for (const id of ids) S.privSel.delete(id);
+      draw();
+      paintRows();
+    };
+    v.addEventListener('click', async e => {
+      const sh = e.target.closest('[data-show]');
+      if (sh) {
+        shown = !shown;
+        haptic();
+        sh.setAttribute('aria-pressed', String(shown));
+        sh.innerHTML = `${icon(shown ? 'eyeoff' : 'eye')}<span>${shown ? 'Blur' : 'Show'}</span>`;
+        draw();
+        return;
+      }
+      if (e.target.closest('[data-hide]')) {
+        const m = marked();
+        if (!m.length) return;
+        // Photos asks before an app changes a photo, as it does for a delete.
+        const ok = await ask(`Allow “Roomy” to modify ${m.length === 1 ? 'this photo' : `${num(m.length)} photos`}?`, 'Modify');
+        if (!ok) return;
+        haptic([10, 60, 18]);
+        drop(new Set(m.map(it => it.id)));
+        toast(`Moved ${plural(m.length, 'photo', 'photos')} to Hidden. In Photos, they’re under Utilities, then Hidden, behind Face ID.`);
+        if (!S.priv.length) setTimeout(() => goTo('home'), 900);
+        return;
+      }
+      if (e.target.closest('[data-notpriv]')) {
+        const m = marked();
+        if (!m.length) return;
+        haptic();
+        drop(new Set(m.map(it => it.id)));
+        if (!S.priv.length) setTimeout(() => goTo('home'), 600);
+        return;
+      }
+      const b = e.target.closest('.th');
+      if (!b || peek.fired) { peek.fired = false; return }
+      const id = b.dataset.id, on = !S.privSel.has(id);
+      on ? S.privSel.add(id) : S.privSel.delete(id);
+      haptic();
+      b.classList.toggle('sel', on);
+      b.setAttribute('aria-pressed', on);
+      paintBar();
+    });
+    v.redraw = draw;
+    v.onShow = () => { shown = false; const sh = v.querySelector('[data-show]'); sh.setAttribute('aria-pressed', 'false'); sh.innerHTML = `${icon('eye')}<span>Show</span>`; draw() };
+    draw();
+    watchTitle(v);
+    return v;
+  };
+
   /* ---------- On this day (DeckView) ---------- */
   const buildDeck = () => {
     const v = el(`<section class="view" data-view="deck" aria-label="On this day" hidden>
@@ -1187,6 +1432,8 @@
     if (views[id]) return views[id];
     let v = null;
     if (id === 'lookalikes') v = buildLookalikes();
+    else if (id === 'tidy') v = buildTidy();
+    else if (id === 'private') v = buildPrivate();
     else if (id === 'deck') v = buildDeck();
     else if (pileById(id)) v = buildPile(id);
     if (!v) return null;
@@ -1200,8 +1447,11 @@
      ====================================================================== */
   const alertBox = { el: el(`<div class="alert" role="alertdialog" aria-modal="true" aria-labelledby="al-t"><div class="box"><div class="ttl" id="al-t"></div><div class="ab"><button type="button" data-no>Don’t Allow</button><button type="button" class="del" data-yes>Delete</button></div></div></div>`), open: false, res: null };
   ios.append(alertBox.el);
-  const ask = title => new Promise(res => {
+  const ask = (title, yes = 'Delete') => new Promise(res => {
     alertBox.el.querySelector('.ttl').textContent = title;
+    const y = alertBox.el.querySelector('[data-yes]');
+    y.textContent = yes;
+    y.className = yes === 'Delete' ? 'del' : 'ok';
     alertBox.open = true;
     alertBox.res = res;
     alertBox.el.classList.add('open');
@@ -1484,6 +1734,7 @@
       <section class="st-card" data-card="device">
         <div class="donut big"><svg viewBox="-50 -50 100 100"></svg><div class="mid"></div></div>
         <div class="figs"><div><b>${fmt(usedNow())}</b><span>Used</span></div><div><b>${fmt(freeNow())}</b><span>Free</span></div><div><b>${fmt(TOTAL)}</b><span>Total</span></div></div>
+        <p class="st-fc">${icon('hourglass')}<span>You’ve added about ${fmt(PACE_DAY * 30)} of photos and videos a month lately. At that pace, your iPhone is full in ${daysPhrase(fullInDays())}. Apps grow too, so it may come sooner.</span></p>
         ${legend(device, devDetail)}
       </section>
       <section class="st-card" data-card="kinds">
