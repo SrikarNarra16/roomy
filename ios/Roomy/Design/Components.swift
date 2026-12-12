@@ -201,7 +201,7 @@ struct SectionHeader: View {
                     .frame(minHeight: 32)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(PressableStyle(haptic: false))
+                .buttonStyle(PressableStyle())
             }
         }
         .padding(.horizontal, Spacing.xs)
@@ -300,48 +300,92 @@ struct StorageRing: View {
     }
 }
 
-/// Brand mark: a rounded square whose top-right corner opens into an arc, like a door swinging open.
+/// Roomy's mark: the storage ring from the home screen, with the slice Roomy frees lifted out of it.
+/// The ring is ink and the slice is mint, the same two colours the home screen's ring uses.
+/// Pass one `color` to draw it in a single colour, as on the Wrapped cards.
+/// Geometry (in a unit square): stroke 0.17, slice lifted 0.06 outward, slice from -72° to -12°,
+/// ring from 14° to 262°. docs/brand/roomy-mark.svg has the same shape for the website.
 struct RoomyMark: View {
-    var color: Color = .roomyMint
+    private let color: Color
+    private let accent: Color
+    private let lifted: Bool
+
+    /// Ink ring with a mint slice.
+    init(lifted: Bool = true) {
+        color = .roomyInk; accent = .roomyMint; self.lifted = lifted
+    }
+
+    /// One colour, or a ring and slice colour of your own.
+    init(color: Color, accent: Color? = nil, lifted: Bool = true) {
+        self.color = color; self.accent = accent ?? color; self.lifted = lifted
+    }
+
     var body: some View {
-        Canvas { ctx, size in
-            let s = min(size.width, size.height)
-            let lw = s * 0.12
-            let r = s * 0.24
-            let inset = lw / 2
-            var p = Path()
-            // From the top edge, run anticlockwise round the square and stop short of the top-right corner.
-            p.move(to: CGPoint(x: s * 0.52, y: inset))
-            p.addLine(to: CGPoint(x: inset + r, y: inset))
-            p.addArc(center: CGPoint(x: inset + r, y: inset + r), radius: r, startAngle: .degrees(270), endAngle: .degrees(180), clockwise: true)
-            p.addLine(to: CGPoint(x: inset, y: s - inset - r))
-            p.addArc(center: CGPoint(x: inset + r, y: s - inset - r), radius: r, startAngle: .degrees(180), endAngle: .degrees(90), clockwise: true)
-            p.addLine(to: CGPoint(x: s - inset - r, y: s - inset))
-            p.addArc(center: CGPoint(x: s - inset - r, y: s - inset - r), radius: r, startAngle: .degrees(90), endAngle: .degrees(0), clockwise: true)
-            p.addLine(to: CGPoint(x: s - inset, y: s * 0.52))
-            ctx.stroke(p, with: .color(color), style: StrokeStyle(lineWidth: lw, lineCap: .round, lineJoin: .round))
-            // The open door: a quarter arc swinging out from the top-right.
-            var door = Path()
-            door.addArc(center: CGPoint(x: s * 0.52, y: s * 0.52), radius: s * 0.30, startAngle: .degrees(270), endAngle: .degrees(360), clockwise: false)
-            ctx.stroke(door, with: .color(color.opacity(0.55)), style: StrokeStyle(lineWidth: lw * 0.7, lineCap: .round, dash: [lw * 0.01, lw * 1.1]))
+        GeometryReader { geo in
+            let side = min(geo.size.width, geo.size.height)
+            let style = StrokeStyle(lineWidth: side * RoomyMarkArc.stroke, lineCap: .round, lineJoin: .round)
+            ZStack {
+                RoomyMarkArc(start: 14, end: 262, lift: 0).stroke(color, style: style)
+                RoomyMarkArc(start: -72, end: -12, lift: lifted ? RoomyMarkArc.liftAmount : 0).stroke(accent, style: style)
+            }
+            .frame(width: side, height: side)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .aspectRatio(1, contentMode: .fit)
         .accessibilityHidden(true)
     }
 }
 
-/// The wordmark: the mark and "Roomy" set in New York.
+/// One piece of the mark: an arc of the ring, moved outward along its middle by `lift`.
+struct RoomyMarkArc: Shape {
+    static let stroke: CGFloat = 0.17
+    static let liftAmount: Double = 0.06
+
+    var start: Double
+    var end: Double
+    var lift: Double
+
+    var animatableData: Double {
+        get { lift }
+        set { lift = newValue }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        let side = min(rect.width, rect.height)
+        let radius = side / 2 - side * Self.stroke / 2 - side * Self.liftAmount
+        let middle = (start + end) / 2 * .pi / 180
+        let center = CGPoint(x: rect.midX + cos(middle) * lift * side,
+                             y: rect.midY + sin(middle) * lift * side)
+        var path = Path()
+        let steps = 48
+        for step in 0...steps {
+            let angle = (start + (end - start) * Double(step) / Double(steps)) * .pi / 180
+            let point = CGPoint(x: center.x + radius * cos(angle), y: center.y + radius * sin(angle))
+            if step == 0 { path.move(to: point) } else { path.addLine(to: point) }
+        }
+        return path
+    }
+}
+
+/// The wordmark: the mark and "Roomy" set in New York. The slice lifts out once when it first appears.
 struct RoomyWordmark: View {
     var markSize: CGFloat = 22
     var font: Font = .roomyWordmark
+    @State private var lifted = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
         HStack(spacing: Spacing.s) {
-            RoomyMark().frame(width: markSize, height: markSize)
+            RoomyMark(lifted: lifted || reduceMotion).frame(width: markSize, height: markSize)
             Text("Roomy").font(font).foregroundStyle(Color.roomyInk)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Roomy")
         .accessibilityAddTraits(.isHeader)
+        .onAppear {
+            guard !lifted else { return }
+            withAnimation(.spring(response: 0.6, dampingFraction: 0.6).delay(0.35)) { lifted = true }
+        }
     }
 }
 

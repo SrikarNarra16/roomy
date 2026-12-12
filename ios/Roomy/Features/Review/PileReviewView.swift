@@ -40,7 +40,10 @@ struct PileReviewView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button(selected.isSuperset(of: pageIds) && !pageIds.isEmpty ? "Clear" : "Select all") {
-                    if selected.isSuperset(of: pageIds) { selected.subtract(pageIds) } else { selected.formUnion(pageIds) }
+                    Haptics.tick()
+                    withAnimation(.roomySnappy) {
+                        if selected.isSuperset(of: pageIds) { selected.subtract(pageIds) } else { selected.formUnion(pageIds) }
+                    }
                 }
                 .disabled(pageIds.isEmpty)
             }
@@ -70,8 +73,11 @@ struct PileReviewView: View {
                             Badge(text: Format.bytes(item.bytes)).padding(6)
                         }
                     }
+                    .transition(.opacity.combined(with: .scale(scale: 0.9)))
             }
         }
+        // Deleted photos shrink away and the rest close the gap.
+        .animation(.roomySpring, value: pageIds)
     }
 
     private var pager: some View {

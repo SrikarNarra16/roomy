@@ -57,8 +57,13 @@ extension View {
 // MARK: - Status bar blur
 
 /// A soft frosted band behind the clock and battery, fading out at its lower edge like Photos and Music.
-/// Content that scrolls under the status bar blurs instead of colliding with the time.
+/// It only shows once content has scrolled up under the status bar, so the top of a screen at rest stays
+/// perfectly clear. It fades in and out with the scroll.
 struct StatusBarBlur: View {
+    /// True once content sits under the status bar.
+    var visible: Bool = true
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
         GeometryReader { geo in
             Rectangle()
@@ -72,6 +77,8 @@ struct StatusBarBlur: View {
                 .frame(height: geo.safeAreaInsets.top + 18)
                 .ignoresSafeArea(edges: .top)
         }
+        .opacity(visible ? 1 : 0)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.22), value: visible)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }

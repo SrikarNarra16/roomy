@@ -66,9 +66,13 @@ struct HomeView: View {
     @State private var showRange = false
     @State private var appeared = false
     @State private var scrollY: CGFloat = 0
+    /// True from a tap on Scan (or a pull to refresh) until that scan ends, for the haptic when it lands.
+    @State private var waitingOnScan = false
     @Namespace private var zoom
 
     private var collapsed: Bool { scrollY < -36 }
+    /// Content has moved up under the clock and battery, so they need the frosted band behind them.
+    private var underStatusBar: Bool { scrollY < -2 }
     private var wide: Bool { sizeClass == .regular }
 
     var body: some View {
@@ -112,12 +116,28 @@ struct HomeView: View {
     private var home: some View {
         ZStack(alignment: .top) {
             scroll
-            StatusBarBlur()
-            CompactTitleBar(visible: collapsed) { showSettings = true }
+            StatusBarBlur(visible: underStatusBar)
+            CompactTitleBar(visible: collapsed, onScan: scanNow) { showSettings = true }
         }
         .background(Color.roomyCanvas.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .onAppear { appeared = true }
+        .onChange(of: model.isScanning) { was, now in
+            // A scan the person asked for: a light tap when it lands, a richer one if it found room.
+            guard was, !now, waitingOnScan else { return }
+            waitingOnScan = false
+            // When results stream in, the summary already gives this tap; don't double it.
+            guard !model.showsPartialResults else { return }
+            if model.reclaimable > 0 { Haptics.success() } else { Haptics.tick() }
+        }
+    }
+
+    /// Scans again now, from the Scan button or a pull to refresh.
+    private func scanNow() {
+        guard !model.isScanning else { return }
+        Haptics.tick()
+        waitingOnScan = true
+        model.scan(force: true)
     }
 
     @ViewBuilder private func destination(_ route: Route) -> some View {
@@ -144,7 +164,7 @@ struct HomeView: View {
     private var scroll: some View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Spacing.m) {
-                    HomeHeader(streak: model.currentStreak) { showSettings = true }
+                    HomeHeader(onScan: scanNow) { showSettings = true }
                         .reportsScrollOffset(in: "home")
                         .opacity(collapsed ? 0 : 1)
                         .animation(.roomySnappy, value: collapsed)
@@ -162,6 +182,7 @@ struct HomeView: View {
                         .accessibilityHint("Choose which photos Roomy scans, by date")
                         .staggered(3, visible: $appeared)
                     piles.staggered(4, visible: $appeared)
+                    LastScanLine().staggered(4, visible: $appeared)
 
                     SectionHeader(title: "Look back").staggered(5, visible: $appeared)
                     Card(padding: 0) {
@@ -202,7 +223,7 @@ struct HomeView: View {
             .scrollIndicators(.hidden)
             .coordinateSpace(.named("home"))
             .onPreferenceChange(ScrollOffsetKey.self) { scrollY = $0 }
-            .refreshable { model.scan(force: true) }
+            .refreshable { scanNow() }
     }
 
     private var year: Int { Calendar.current.component(.year, from: Date()) }
@@ -271,30 +292,97 @@ struct HomeView: View {
 // MARK: - Header
 
 private struct HomeHeader: View {
-    let streak: Int
+    let onScan: () -> Void
     let onSettings: () -> Void
 
     var body: some View {
-        HStack(spacing: Spacing.s) {
+        HStack(spacing: Spacing.xs) {
             RoomyWordmark()
             Spacer()
-            if streak > 0 { StreakChip(days: streak) }
+            ScanButton(action: onScan)
             CircleIconButton(systemImage: "gearshape", label: "Settings", action: onSettings)
         }
         .padding(.top, Spacing.xs)
     }
 }
 
-/// Fades in once the big header has scrolled away: a frosted bar with the name and the settings button.
+/// Scans the library again. The arrow turns while a scan runs; with Reduce Motion it dims instead.
+private struct ScanButton: View {
+    var size: CGFloat = 36
+    let action: () -> Void
+    @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var turning = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "arrow.clockwise")
+                .font(.system(size: size * 0.42, weight: .medium))
+                .foregroundStyle(Color.roomyInk)
+                .rotationEffect(.degrees(turning ? 360 : 0))
+                .opacity(model.isScanning && reduceMotion ? 0.45 : 1)
+                .frame(width: size, height: size)
+                .background(Color.roomySurface2, in: Circle())
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(PressableStyle())
+        .disabled(model.isScanning)
+        .accessibilityLabel(model.isScanning ? "Scanning" : "Scan again")
+        .accessibilityHint(model.isScanning ? "" : "Looks through your photos for new room to free")
+        .onChange(of: model.isScanning, initial: true) { _, scanning in spin(scanning) }
+        .onChange(of: reduceMotion) { _, _ in spin(model.isScanning) }
+    }
+
+    private func spin(_ scanning: Bool) {
+        if scanning && !reduceMotion {
+            turning = false
+            withAnimation(.linear(duration: 1.1).repeatForever(autoreverses: false)) { turning = true }
+        } else {
+            // Finish the current turn smoothly rather than snapping back.
+            withAnimation(.roomySnappy) { turning = false }
+        }
+    }
+}
+
+/// When the library was last scanned, under the piles. Updates itself every half minute.
+private struct LastScanLine: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 30)) { context in
+            Text(text(now: context.date))
+                .font(.footnote)
+                .foregroundStyle(Color.roomyMuted)
+                .contentTransition(.opacity)
+                .animation(.roomySnappy, value: model.isScanning)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, Spacing.xs)
+        }
+    }
+
+    private func text(now: Date) -> String {
+        if model.isScanning { return "Scanning now. Pull down any time to scan again." }
+        guard let last = model.lastScan else { return "Pull down to scan again" }
+        if now.timeIntervalSince(last) < 60 { return "Scanned just now" }
+        let formatter = RelativeDateTimeFormatter()
+        formatter.unitsStyle = .full
+        return "Scanned \(formatter.localizedString(for: last, relativeTo: now))"
+    }
+}
+
+/// Fades in once the big header has scrolled away: a frosted bar with the name and the two buttons.
 private struct CompactTitleBar: View {
     let visible: Bool
+    let onScan: () -> Void
     let onSettings: () -> Void
 
     var body: some View {
         ZStack {
             Text("Roomy").font(.system(.headline, design: .serif)).foregroundStyle(Color.roomyInk)
-            HStack {
+            HStack(spacing: 0) {
                 Spacer()
+                ScanButton(size: 30, action: onScan)
                 CircleIconButton(systemImage: "gearshape", label: "Settings", size: 30, action: onSettings)
             }
         }
@@ -310,23 +398,6 @@ private struct CompactTitleBar: View {
         .animation(.roomySnappy, value: visible)
         .allowsHitTesting(visible)
         .accessibilityHidden(!visible)
-    }
-}
-
-/// Days in a row with a clean-up. Plain figures, no badge.
-struct StreakChip: View {
-    let days: Int
-    var body: some View {
-        HStack(spacing: 3) {
-            Image(systemName: "flame").font(.footnote.weight(.medium))
-            Text("\(days)").monospacedDigit()
-        }
-        .font(.subheadline.weight(.medium))
-        .foregroundStyle(Color.roomyMuted)
-        .padding(.horizontal, Spacing.s)
-        .frame(minHeight: 44)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(days) day cleaning streak")
     }
 }
 
@@ -381,6 +452,7 @@ private struct HeroSummary: View {
         .padding(.bottom, Spacing.s)
         .accessibilityElement(children: .combine)
         .animation(.roomyEntrance, value: model.isScanning)
+        .animation(.roomyEntrance, value: mode)
         // Light taps as a scan the person is waiting on moves to its next step, and when it finishes.
         .onChange(of: model.scanStage) { _, stage in
             guard model.isScanning, model.showsPartialResults, stage == .analysing || stage == .grouping else { return }
@@ -435,18 +507,33 @@ private struct HeroSummary: View {
         }
     }
 
+    /// Two facts under a hairline: the device's free space, and the room Roomy has made so far.
     private var storageLine: some View {
-        HStack(spacing: Spacing.s) {
-            Text(deviceName).foregroundStyle(Color.roomyMuted)
-            Spacer()
-            Text("\(Format.bytes(model.storage.available)) free of \(Format.bytes(model.storage.total))")
-                .foregroundStyle(Color.roomyInk).monospacedDigit()
+        VStack(spacing: Spacing.s) {
+            HStack(spacing: Spacing.s) {
+                Text("\(Device.name) storage").foregroundStyle(Color.roomyMuted)
+                Spacer()
+                Text("\(Format.bytes(model.storage.available)) free of \(Format.bytes(model.storage.total))")
+                    .foregroundStyle(Color.roomyInk).monospacedDigit()
+                    .contentTransition(.numericText(value: Double(model.storage.available)))
+            }
+            if model.totalFreed > 0 {
+                HStack(spacing: Spacing.s) {
+                    Text("Freed with Roomy").foregroundStyle(Color.roomyMuted)
+                    Spacer()
+                    SizeText(bytes: model.totalFreed, font: .footnote.weight(.semibold).monospacedDigit())
+                        .foregroundStyle(Color.roomyLink)
+                }
+                .transition(.opacity.combined(with: .move(edge: .top)))
+            }
         }
         .font(.footnote)
         .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
         .minimumScaleFactor(0.8)
         .padding(.top, Spacing.s)
         .overlay(alignment: .top) { Rectangle().fill(Color.roomyLine).frame(height: Spacing.hairline) }
+        .animation(.roomySpring, value: model.totalFreed > 0)
+        .animation(.roomySpring, value: model.storage.available)
     }
 
     /// Which of the three steps the scan is on, for the step dots.
@@ -498,14 +585,6 @@ private struct HeroSummary: View {
             else if !model.scanRange.isAllTime { "Try a longer range under Clean up" }
             else { "Roomy finds room as your library grows" }
         }
-    }
-
-    private var deviceName: String {
-        #if targetEnvironment(simulator)
-        "Mac storage"   // the simulator can only see the Mac's disk
-        #else
-        "\(Device.name) storage"
-        #endif
     }
 
     private var usedFraction: Double {

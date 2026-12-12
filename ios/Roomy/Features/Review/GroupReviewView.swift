@@ -55,8 +55,10 @@ struct GroupReviewView: View {
                           spacing: Spacing.m) {
                     ForEach(pageGroups) { group in
                         GroupCard(group: group, selected: $selected) { preview = PreviewID(id: $0) }
+                            .transition(.opacity.combined(with: .scale(scale: 0.96)))
                     }
                 }
+                .animation(.roomySpring, value: pageGroups.map(\.id))
                 if pages.count > 1 {
                     HStack {
                         Button { page -= 1 } label: { Label("Previous", systemImage: "chevron.left") }.disabled(page == 0)
@@ -170,7 +172,7 @@ private struct GroupCard: View {
         } else {
             // Never let a whole set be deleted by accident: keep at least one.
             let others = group.ids.filter { $0 != id }
-            if others.allSatisfy({ selected.contains($0) }) { return }
+            if others.allSatisfy({ selected.contains($0) }) { Haptics.warning(); return }
             selected.insert(id)
         }
     }

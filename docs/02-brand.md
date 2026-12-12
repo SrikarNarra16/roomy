@@ -49,3 +49,6 @@ The iPhone and iPad app now uses a quieter system, and `ios/Shared/Theme.swift` 
   plain SF Symbols with no tinted tiles behind them.
 - **Appearance:** follows the system, or Light or Dark from Settings.
 - `tools/contrast.py` and `RoomyTests/ThemeTests.swift` check every text pair passes WCAG AA in both themes.
+- **Mark (12 December 2026):** the home screen's storage ring with the slice Roomy frees lifted out of it. Ink ring,
+  mint slice; one colour where needed. `docs/brand/roomy-mark.svg` (light) and `roomy-mark-dark.svg` are the
+  website copies, and `tools/make_icon.py` redraws the app icon (white ring and pale mint slice on the accent green).
