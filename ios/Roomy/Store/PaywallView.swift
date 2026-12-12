@@ -18,15 +18,29 @@ struct PaywallView: View {
     @State private var infoPage: InfoPage?
     @State private var showManage = false
     @State private var showRedeem = false
+    /// Set when the paywall is the last step of the first-launch introduction rather than a sheet.
+    /// It then has no close button at the top, and a "Not now" button under the plans instead.
+    private let onClose: (() -> Void)?
+
+    init(onClose: (() -> Void)? = nil) {
+        self.onClose = onClose
+    }
 
     private var store: Store { model.store }
+    private var inOnboarding: Bool { onClose != nil }
+
+    private func close() {
+        if let onClose { onClose() } else { dismiss() }
+    }
 
     var body: some View {
         ScrollView {
             VStack(spacing: Spacing.l) {
-                HStack {
-                    Spacer()
-                    CircleIconButton(systemImage: "xmark", label: "Close") { dismiss() }
+                if !inOnboarding {
+                    HStack {
+                        Spacer()
+                        CircleIconButton(systemImage: "xmark", label: "Close") { close() }
+                    }
                 }
                 VStack(alignment: .leading, spacing: Spacing.s) {
                     RoomyMark().frame(width: 40, height: 40).padding(.bottom, Spacing.s)
@@ -58,6 +72,14 @@ struct PaywallView: View {
                             Text(renewalNote).font(.caption).foregroundStyle(Color.roomyMuted)
                                 .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                         }
+                        if inOnboarding {
+                            Button("Not now") { Haptics.tick(); close() }
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(Color.roomyInk)
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                                .contentShape(Rectangle())
+                                .accessibilityHint("Starts Roomy without a plan. You can get Pro later in Settings.")
+                        }
                     }
                 }
 
@@ -73,7 +95,7 @@ struct PaywallView: View {
         .alert("Roomy Pro", isPresented: Binding(get: { store.message != nil }, set: { if !$0 { store.message = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(store.message ?? "") }
-        .onChange(of: store.isPro) { old, pro in if pro && !old { dismiss() } }
+        .onChange(of: store.isPro) { old, pro in if pro && !old { Haptics.success(); close() } }
         .onAppear {
             if let plan = store.plan, plan != .lifetime { selectedId = plan == .yearly ? Store.lifetime : Store.yearly }
         }
@@ -222,7 +244,7 @@ struct PaywallView: View {
 
     private func buy() {
         guard let product = selected, !isCurrent(product.id) else { return }
-        Task { if await store.purchase(product) { dismiss() } }
+        Task { if await store.purchase(product) { close() } }
     }
 
     private var footerLinks: some View {

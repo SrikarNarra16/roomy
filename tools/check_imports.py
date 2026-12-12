@@ -7,7 +7,7 @@ rules={
  'AVKit':r'\bVideoPlayer\b|AVPlayerViewController',
  'Vision':r'\bVN[A-Z]\w*',
  'CoreImage':r'\bCI(Image|Filter|Context|Vector)\b|CIFilter\.',
- 'StoreKit':r'\bProduct\b|\bTransaction\b|\bAppStore\b|manageSubscriptionsSheet|refundRequestSheet|offerCodeRedemption|VerificationResult|SubscriptionStoreView|requestReview',
+ 'StoreKit':r'\bProduct\b|(?<!SwiftUI\.)\bTransaction\b|\bAppStore\b|manageSubscriptionsSheet|refundRequestSheet|offerCodeRedemption|VerificationResult|SubscriptionStoreView|requestReview',
  'WidgetKit':r'\bWidgetCenter\b|\bTimelineProvider\b|\bWidgetConfiguration\b',
  'AppIntents':r'\bAppIntent\b|AppShortcut|IntentResult',
  'UIKit':r'\bUI(Application|Image\b|Color|Window|ViewController|View\b|TraitCollection|ImpactFeedback|NotificationFeedback|SelectionFeedback|Device|Screen|UserInterfaceStyle|GraphicsImageRenderer|Font)\w*',

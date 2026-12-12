@@ -1,77 +1,143 @@
 import SwiftUI
 
-/// Three short pages, then the photo permission. Calm and honest: no fake "your phone is infected" scares.
+/// The first-launch introduction, shown once after install:
+/// a short splash, three pages on what Roomy does, a practice swipe, the photo permission,
+/// and the plans, where the yearly plan carries the App Store free trial.
+/// Every step can be skipped: Skip jumps to the permission, and the plans have "Not now".
+/// Calm and honest: no fake "your phone is infected" scares.
 struct OnboardingView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @State private var showSplash = true
     @State private var page = 0
+    @State private var showPlans = false
+    @State private var practiced = false
+    @State private var asking = false
+    @State private var finished = false
 
-    private let pages: [(title: String, body: String)] = [
-        ("Make room for new memories",
-         "Roomy finds look-alikes, blurry shots, old screenshots and big videos, and keeps the best of each."),
+    private let intro: [(title: String, body: String)] = [
+        ("Find room in seconds",
+         "Roomy spots look-alikes, blurry shots, old screenshots and big videos, keeps the best of each, and shrinks videos you want to keep."),
         ("Your photos never leave your device",
          "Every scan happens on your device. No accounts, no uploads, no tracking."),
         ("You stay in charge",
          "Nothing is deleted until you confirm it. Deleted items wait in Recently Deleted for 30 days."),
     ]
 
+    private var demoPage: Int { intro.count }
+    private var accessPage: Int { intro.count + 1 }
+    private var pageCount: Int { intro.count + 2 }
+    private var showsArt: Bool { verticalSizeClass != .compact && !typeSize.isAccessibilitySize }
+
     var body: some View {
+        ZStack {
+            if showPlans {
+                PaywallView(onClose: finish)
+                    .transition(.move(edge: .trailing).combined(with: .opacity))
+            } else {
+                tour.transition(.opacity)
+            }
+            if showSplash {
+                SplashView(onFinish: endSplash)
+                    .transition(.opacity.combined(with: .scale(scale: 1.04)))
+                    .zIndex(1)
+            }
+        }
+        .background(Color.roomyCanvas.ignoresSafeArea())
+    }
+
+    private var tour: some View {
         VStack(spacing: 0) {
             HStack {
                 RoomyWordmark()
                 Spacer()
-                Text("\(page + 1) of \(pages.count)")
-                    .font(.footnote.weight(.medium)).monospacedDigit()
+                if page < accessPage {
+                    Button("Skip") {
+                        Haptics.tick()
+                        withAnimation(.roomySpring) { page = accessPage }
+                    }
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(Color.roomyMuted)
-                    .contentTransition(.numericText())
-                    .animation(.roomySnappy, value: page)
-                    .accessibilityHidden(true)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .transition(.opacity)
+                    .accessibilityHint("Goes straight to the photo permission")
+                }
             }
             .padding(.horizontal, Spacing.l)
-            .padding(.top, Spacing.m)
+            .padding(.top, Spacing.s)
+            .animation(.roomySnappy, value: page)
 
             TabView(selection: $page) {
-                ForEach(pages.indices, id: \.self) { i in
-                    OnboardingPage(index: i, title: pages[i].title, text: pages[i].body, current: page == i)
-                        .tag(i)
+                ForEach(intro.indices, id: \.self) { i in
+                    OnboardingPage(title: intro[i].title, text: intro[i].body) {
+                        if showsArt { OnboardingArt(page: i, playing: page == i && !showSplash) }
+                    }
+                    .tag(i)
                 }
+                OnboardingPage(title: "Try the swipe",
+                               text: "Swipe the top photo. Left clears it, right keeps it. These are practice photos, not yours.") {
+                    DemoDeck { practiced = true }
+                }
+                .tag(demoPage)
+                OnboardingPage(title: "One last thing",
+                               text: "Roomy needs to see your photos to find room. You can allow full access to clean everything, or choose only some.") {
+                    if showsArt { AccessArt() }
+                }
+                .tag(accessPage)
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
 
             VStack(alignment: .leading, spacing: Spacing.m) {
-                PageDots(count: pages.count, current: page)
-                if page < pages.count - 1 {
-                    PrimaryButton(title: "Continue") { withAnimation(.roomySpring) { page += 1 } }
-                } else {
-                    PrimaryButton(title: "Allow photo access") {
-                        Task {
-                            await model.requestAccess()
-                            model.hasOnboarded = true
-                        }
+                PageDots(count: pageCount, current: page)
+                if page < accessPage {
+                    PrimaryButton(title: page == demoPage && practiced ? "Next" : "Continue") {
+                        withAnimation(.roomySpring) { page += 1 }
                     }
-                    Text("You can allow full access to clean everything, or choose only some photos.")
-                        .font(.footnote).foregroundStyle(Color.roomyMuted)
-                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    PrimaryButton(title: "Allow photo access") { allowAccess() }
+                        .disabled(asking)
                 }
             }
             .readableWidth(Layout.sheetWidth)
             .padding(.horizontal, Spacing.l)
             .padding(.bottom, Spacing.l)
         }
-        .background(Color.roomyCanvas.ignoresSafeArea())
+    }
+
+    private func endSplash() {
+        guard showSplash else { return }
+        withAnimation(.easeInOut(duration: 0.45)) { showSplash = false }
+    }
+
+    /// Asks for the photos, then shows the plans. Someone who already has Pro (a family member's plan,
+    /// or a reinstall) or who said no to photos goes straight on.
+    private func allowAccess() {
+        asking = true
+        Task {
+            await model.requestAccess()
+            asking = false
+            let canClean = model.access == .full || model.access == .limited
+            if canClean && !model.isPro {
+                withAnimation(.roomySpring) { showPlans = true }
+            } else {
+                finish()
+            }
+        }
+    }
+
+    private func finish() {
+        guard !finished else { return }
+        finished = true
+        model.hasOnboarded = true
     }
 }
 
-private struct OnboardingPage: View {
-    let index: Int
+/// One page of the introduction: a picture, then a serif title and a line of text.
+private struct OnboardingPage<Art: View>: View {
     let title: String
     let text: String
-    let current: Bool
-    @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.verticalSizeClass) private var verticalSizeClass
-
-    /// The picture gives way to the words on a short screen (a phone on its side) or at the
-    /// largest text sizes, where there isn't room for both.
-    private var showsArt: Bool { verticalSizeClass != .compact && !typeSize.isAccessibilitySize }
+    @ViewBuilder let art: () -> Art
 
     var body: some View {
         GeometryReader { geo in
@@ -87,10 +153,7 @@ private struct OnboardingPage: View {
     private var content: some View {
         VStack(alignment: .leading, spacing: Spacing.l) {
             Spacer(minLength: Spacing.m)
-            if showsArt {
-                OnboardingArt(page: index, playing: current)
-                    .frame(maxWidth: .infinity)
-            }
+            art().frame(maxWidth: .infinity)
             Spacer(minLength: Spacing.m)
             VStack(alignment: .leading, spacing: Spacing.s) {
                 Text(title).font(.roomyEditorial).foregroundStyle(Color.roomyInk)
@@ -103,6 +166,38 @@ private struct OnboardingPage: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, Spacing.l)
         .padding(.bottom, Spacing.m)
+    }
+}
+
+/// The permission page's picture: a stack of photos with the mark on top.
+private struct AccessArt: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var fanned = false
+
+    var body: some View {
+        ZStack {
+            ForEach(0..<3, id: \.self) { i in
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(Color.roomyInk.opacity([0.06, 0.09, 0.12][i]))
+                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .strokeBorder(Color.roomyLine, lineWidth: Spacing.hairline))
+                    .frame(width: 120, height: 150)
+                    .rotationEffect(.degrees(fanned ? Double(i - 1) * 9 : 0))
+                    .offset(x: fanned ? CGFloat(i - 1) * 34 : 0)
+            }
+            RoomyMark()
+                .frame(width: 44, height: 44)
+                .padding(14)
+                .background(Color.roomySurface, in: Circle())
+                .overlay(Circle().strokeBorder(Color.roomyLine, lineWidth: Spacing.hairline))
+                .offset(y: 70)
+        }
+        .frame(height: 230)
+        .accessibilityHidden(true)
+        .onAppear {
+            if reduceMotion { fanned = true; return }
+            withAnimation(.spring(response: 0.7, dampingFraction: 0.75).delay(0.2)) { fanned = true }
+        }
     }
 }
 
