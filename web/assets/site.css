@@ -395,7 +395,6 @@ button.ring.press:active { transform: scale(.92) }
 .st-btn { border: 0; padding: 0; margin: 0; background: none; color: inherit; font: inherit; text-align: left; width: 100%; cursor: pointer }
 .st-v { display: inline-flex; align-items: center; gap: 4px }
 .st-btn .cr { width: 11px; height: 11px; color: var(--tertiary) }
-.freed { font-weight: 600; color: var(--accent) }
 .storage[hidden] { display: none }
 .scanbox { margin-top: 16px; display: grid; gap: 8px }
 .scanbox[hidden] { display: none }

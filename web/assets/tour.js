@@ -399,13 +399,17 @@
     ring.cf.setAttribute('stroke-dashoffset', `${(-free).toFixed(2)}`);
     ring.btn?.setAttribute('aria-label', `Storage details, ${freePct()}% free`);
   };
-  const words = { kicker: $('#kicker'), headline: $('#headline'), detail: $('#detail'), free: $('#free'), pct: $('#pct'), freed: $('#freed') };
+  const words = { kicker: $('#kicker'), headline: $('#headline'), detail: $('#detail'), free: $('#free'), pct: $('#pct') };
   const readout = document.getElementById('readout'), readoutBar = document.getElementById('readout-bar');
   const setReadout = (html, f) => { if (readout) readout.innerHTML = html; readoutBar?.style.setProperty('--f', f) };
   const settleHome = (roll = false) => {
     const rec = reclaimable();
-    words.pct.textContent = `${freePct()}%`;
-    words.free.textContent = `${fmt(freeNow())} free of ${fmt(TOTAL)}`;
+    // After a clear, the free space and the ring's percentage count up together as the mint grows.
+    const showFree = b => { words.pct.textContent = `${Math.round(b / TOTAL * 100)}%`; words.free.textContent = `${fmt(b)} free of ${fmt(TOTAL)}` };
+    const freeWas = parseFloat(words.free.dataset.b || '0');
+    if (roll && freeWas && freeNow() > freeWas) tween(freeWas, freeNow(), 900, showFree);
+    else showFree(freeNow());
+    words.free.dataset.b = freeNow();
     if (rec < 1e6) {
       words.kicker.textContent = 'Your library is';
       words.headline.textContent = 'All tidy';
@@ -419,10 +423,6 @@
       words.headline.dataset.b = rec;
     }
     words.detail.hidden = false;
-    const was = parseFloat(words.freed.dataset.b || '0');
-    if (roll && was && S.total > was) tween(was, S.total, 800, b => { words.freed.textContent = fmt(b) });
-    else words.freed.textContent = fmt(S.total);
-    words.freed.dataset.b = S.total;
     drawRings();
     setReadout(rec < 1e6 ? 'The sample library is all tidy.' : `<b>${fmt(rec)}</b> ready to clear in the sample library`, 1);
     const range = RANGES.find(x => x[0] === S.range);
@@ -1084,7 +1084,7 @@
   doneSheet.w.querySelector('[data-done]').addEventListener('click', async () => {
     await closeSheet(doneSheet);
     goTo('home');
-    // The cleared room counts once Done is tapped: Freed with Roomy rolls up and the ring's mint grows.
+    // The cleared room counts once Done is tapped: the ring's mint grows and the free space goes up.
     if (!donePreview) settleHome(!still());
     if (!donePreview) setTimeout(() => {
       const t = $$('.pile', tilesEl).find(x => x.classList.contains('empty'));
