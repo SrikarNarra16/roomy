@@ -28,22 +28,25 @@ struct PaywallView: View {
                     Spacer()
                     CircleIconButton(systemImage: "xmark", label: "Close") { dismiss() }
                 }
-                RoomyMark().frame(width: 64, height: 64)
-                VStack(spacing: Spacing.s) {
-                    Text("Roomy Pro").font(.roomyTitle).foregroundStyle(Color.roomyInk)
+                VStack(alignment: .leading, spacing: Spacing.s) {
+                    RoomyMark().frame(width: 40, height: 40).padding(.bottom, Spacing.s)
+                    Text("Roomy Pro").font(.roomyEditorial).foregroundStyle(Color.roomyInk)
                     Text(subtitle)
-                        .foregroundStyle(Color.roomyMuted).multilineTextAlignment(.center)
+                        .foregroundStyle(Color.roomyMuted)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                Card {
-                    VStack(alignment: .leading, spacing: Spacing.m) {
-                        Feature(icon: "sparkles", text: "Unlimited smart picks for look-alikes, bursts, blurry shots and expired screenshots")
-                        Feature(icon: "video", text: "Unlimited video compression and Live Photo to still")
-                        Feature(icon: "person.2", text: "Share with up to 5 family members on the yearly and lifetime plans")
-                        Feature(icon: "heart", text: "Deleting by hand stays free forever")
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                VStack(alignment: .leading, spacing: Spacing.m) {
+                    Feature(text: "Unlimited smart picks for look-alikes, bursts, blurry shots and expired screenshots")
+                    Feature(text: "Unlimited video compression and Live Photo to still")
+                    Feature(text: "Share with up to 5 family members on the yearly and lifetime plans")
+                    Feature(text: "Deleting by hand stays free forever")
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, Spacing.m)
+                .overlay(alignment: .top) { Rectangle().fill(Color.roomyLine).frame(height: Spacing.hairline) }
+                .overlay(alignment: .bottom) { Rectangle().fill(Color.roomyLine).frame(height: Spacing.hairline) }
 
                 plans
 
@@ -246,11 +249,13 @@ struct PaywallView: View {
 }
 
 private struct Feature: View {
-    let icon: String
     let text: String
     var body: some View {
-        HStack(alignment: .center, spacing: Spacing.m) {
-            IconTile(systemImage: icon, size: 32)
+        HStack(alignment: .firstTextBaseline, spacing: Spacing.s + 4) {
+            Image(systemName: "checkmark")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Color.roomyMint)
+                .accessibilityHidden(true)
             Text(text).font(.subheadline).foregroundStyle(Color.roomyInk)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -271,8 +276,8 @@ private struct PlanRow: View {
         layout {
             HStack(spacing: Spacing.m) {
                 Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                    .font(.title2)
-                    .foregroundStyle(selected ? Color.roomyMint : Color.roomyTertiary)
+                    .font(.title3)
+                    .foregroundStyle(selected ? Color.roomyInk : Color.roomyTertiary)
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: Spacing.s) {
                         Text(name).font(.roomyHeadline).foregroundStyle(Color.roomyInk)
@@ -292,7 +297,7 @@ private struct PlanRow: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.roomySurface, in: RoundedRectangle(cornerRadius: Spacing.corner, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: Spacing.corner, style: .continuous)
-            .stroke(selected ? Color.roomyMint : .clear, lineWidth: 2))
+            .strokeBorder(selected ? Color.roomyInk : Color.roomyLine, lineWidth: selected ? 1.5 : Spacing.hairline))
         .contentShape(Rectangle())
         .animation(.roomySpring, value: selected)
         .accessibilityElement(children: .combine)

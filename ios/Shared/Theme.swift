@@ -2,34 +2,42 @@ import SwiftUI
 
 // MARK: - Colour
 //
-// One accent, one neutral scale, one destructive colour. Nothing else.
+// Quiet by design: ink on warm paper, with the brand mint kept for the few things that mean "room".
 //
-// - Accent (`roomyMint`): the brand mint, for the logo, icons, ticks and the storage ring.
-// - Link (`roomyLink`): the same accent, deep enough for text and the app tint.
-// - Accent fill (`roomyAccentFill`): a deeper emerald behind white button text, so labels pass WCAG AA (4.96:1).
-// - Neutrals: canvas, surface, fill, line, and three text levels.
-// - Danger (`roomyDanger`): only on the final Delete button. White text on it is 4.54:1.
+// - Neutrals do almost all the work: canvas, surface, a second fill, a hairline, and three text levels.
+// - Buttons are ink (near black in light, near white in dark), like a printed label.
+// - Mint (`roomyMint`) marks room and progress only: the slice of storage Roomy can free, scan progress,
+//   ticks and selection. `roomyLink` is the same mint, deep enough to read as text.
+// - Danger (`roomyDanger`) only on the final Delete.
 //
-// Contrast, light mode: ink on white 18.5:1, secondary text 5.2:1 or more, link text 4.96:1 on white,
-// white on the button fill 4.96:1, white on danger 4.54:1, icon tiles 4.3:1. Dark mode text is 6.8:1 or more.
+// Every colour has a light and a dark value. It follows the system, or the Appearance choice in Settings.
+// Contrast (WCAG 2.1, checked by ThemeTests and tools/contrast.py):
+//   light: ink 17.0:1 on canvas, secondary 5.1:1 or more, link 4.6:1, button label 18.4:1, white on danger 4.5:1
+//   dark:  ink 14.0:1 or more, secondary 5.8:1 or more, link 10.8:1, button label 16.4:1, white on danger 4.5:1
 
 extension Color {
-    // Accent
-    static let roomyMint = Color(light: 0x0E9B7B, dark: 0x2EE0B5)
-    static let roomyAccentFill = Color(light: 0x0A7F64, dark: 0x2EE0B5)
-    static let roomyOnAccent = Color(light: 0xFFFFFF, dark: 0x04241C)
-    static let roomyAccentSoft = Color(light: 0xE2F4EE, dark: 0x123129)
-    /// Accent for text: links, small labels and the app tint. Deeper than `roomyMint` so it reads at 4.9:1 on white.
-    static let roomyLink = Color(light: 0x0A7F64, dark: 0x2EE0B5)
-
     // Neutrals
-    static let roomyInk = Color(light: 0x101418, dark: 0xF2F5F7)
-    static let roomyMuted = Color(light: 0x5E6872, dark: 0x98A2AB)
-    static let roomyTertiary = Color(light: 0x98A1A9, dark: 0x5F6973)
-    static let roomyCanvas = Color(light: 0xF2F4F5, dark: 0x0A0C0E)
-    static let roomySurface = Color(light: 0xFFFFFF, dark: 0x16191C)
-    static let roomySurface2 = Color(light: 0xE9ECEE, dark: 0x23272B)
-    static let roomyLine = Color(light: 0xE1E5E8, dark: 0x2C3035)
+    static let roomyInk = Color(light: 0x141414, dark: 0xF2F2EF)
+    static let roomyMuted = Color(light: 0x63636A, dark: 0x9D9DA3)
+    /// Decoration and disabled text only. Never for words someone has to read.
+    static let roomyTertiary = Color(light: 0xA6A6AB, dark: 0x5C5C61)
+    static let roomyCanvas = Color(light: 0xF6F6F3, dark: 0x0B0B0C)
+    static let roomySurface = Color(light: 0xFFFFFF, dark: 0x161617)
+    static let roomySurface2 = Color(light: 0xEDEDE9, dark: 0x232325)
+    static let roomyLine = Color(light: 0xE2E2DD, dark: 0x2B2B2E)
+
+    // Buttons
+    static let roomyButton = Color(light: 0x141414, dark: 0xF2F2EF)
+    static let roomyOnButton = Color(light: 0xFFFFFF, dark: 0x141414)
+
+    // Accent
+    static let roomyMint = Color(light: 0x0E9B7B, dark: 0x4FD6AE)
+    /// Mint for text: links, small labels and the app tint.
+    static let roomyLink = Color(light: 0x0A7F64, dark: 0x5EDDB8)
+    /// Mint behind a tick or a "Best" label.
+    static let roomyAccentFill = Color(light: 0x0A7F64, dark: 0x4FD6AE)
+    static let roomyOnAccent = Color(light: 0xFFFFFF, dark: 0x06251D)
+    static let roomyAccentSoft = Color(light: 0xE3F2EC, dark: 0x14302A)
 
     // Destructive
     static let roomyDanger = Color(light: 0xD93A3F, dark: 0xD93A3F)
@@ -57,25 +65,36 @@ extension Color {
 
 // MARK: - Type
 //
-// One face: SF Pro Rounded for everything the brand speaks in (titles, numbers, buttons),
-// SF Pro for reading text. Every level scales with Dynamic Type.
+// Two faces, each with one job:
+// - New York, the system serif, for the few editorial moments: the wordmark, onboarding, memories,
+//   Wrapped and the end of a clean-up.
+// - SF Pro for everything you read or tap, with tabular figures so numbers don't jump as they change.
+// Every level scales with Dynamic Type.
 //
-// display   34 bold rounded      big numbers
-// title     28 bold rounded      screen titles
-// title2    22 bold rounded      card headlines
-// title3    20 semibold rounded  section headers
-// headline  17 semibold rounded  tile titles, buttons
-// body      17 regular           reading text
-// subhead   15 regular           supporting text
-// footnote  13 regular           small print
+// editorial       34 semibold serif   onboarding and poster headlines
+// editorialTitle  22 semibold serif   memories and empty states
+// display         34 semibold         big numbers
+// title           28 semibold         screen titles
+// title2          22 semibold         card headlines
+// title3          20 semibold         sub-headlines
+// headline        17 semibold         buttons
+// body            17 regular          reading text and row titles
+// subhead         15 regular          supporting text
+// label           13 medium           section labels
+// footnote        13 regular          small print
 
 extension Font {
-    static let roomyDisplay = Font.system(.largeTitle, design: .rounded).weight(.bold).monospacedDigit()
-    static let roomyTitle = Font.system(.title, design: .rounded).weight(.bold)
-    static let roomyTitle2 = Font.system(.title2, design: .rounded).weight(.bold)
-    static let roomyTitle3 = Font.system(.title3, design: .rounded).weight(.semibold)
-    static let roomyHeadline = Font.system(.headline, design: .rounded)
-    static let roomyNumber = Font.system(.headline, design: .rounded).monospacedDigit()
+    static let roomyEditorial = Font.system(.largeTitle, design: .serif).weight(.semibold)
+    static let roomyEditorialTitle = Font.system(.title2, design: .serif).weight(.semibold)
+    static let roomyWordmark = Font.system(.title2, design: .serif).weight(.semibold)
+
+    static let roomyDisplay = Font.system(.largeTitle).weight(.semibold).monospacedDigit()
+    static let roomyTitle = Font.system(.title).weight(.semibold)
+    static let roomyTitle2 = Font.system(.title2).weight(.semibold)
+    static let roomyTitle3 = Font.system(.title3).weight(.semibold)
+    static let roomyHeadline = Font.system(.headline)
+    static let roomyNumber = Font.system(.headline).monospacedDigit()
+    static let roomyLabel = Font.system(.footnote).weight(.medium)
 
     /// Older name for the display size.
     static let roomyHero = roomyDisplay
@@ -83,21 +102,55 @@ extension Font {
 
 // MARK: - Layout
 //
-// An 8-point grid. Cards and tiles share one corner radius; thumbnails use a smaller one.
+// An 8-point grid. Surfaces share one corner radius; thumbnails and small controls use a smaller one.
 
 enum Spacing {
     static let xs: CGFloat = 4, s: CGFloat = 8, m: CGFloat = 16, l: CGFloat = 24, xl: CGFloat = 32, xxl: CGFloat = 48
-    /// Cards, tiles and sheets.
-    static let corner: CGFloat = 20
-    /// Icon tiles and small controls.
-    static let cornerSmall: CGFloat = 10
+    /// Cards, grouped lists and sheets.
+    static let corner: CGFloat = 16
+    /// Thumbnails in rows and small controls.
+    static let cornerSmall: CGFloat = 8
     /// Photo thumbnails in grids.
     static let thumbCorner: CGFloat = 6
     /// Buttons.
-    static let buttonHeight: CGFloat = 52
+    static let buttonHeight: CGFloat = 50
+    /// The line round a surface and between rows.
+    static let hairline: CGFloat = 0.5
 }
 
-/// Spring used for cards and the storage ring (stiffness 260, damping 22 from the brand motion spec).
+/// Spring used for layout changes and presses (stiffness 260, damping 22).
 extension Animation {
     static let roomySpring = Animation.interpolatingSpring(stiffness: 260, damping: 22)
+}
+
+// MARK: - Appearance
+
+/// Light, dark, or whatever the system is set to. Saved on the device; the app follows the system until changed.
+enum Appearance: String, CaseIterable, Identifiable {
+    case system, light, dark
+
+    static let storageKey = "appearance"
+
+    /// The choice saved in Settings, or Automatic if there isn't one.
+    static var saved: Appearance {
+        UserDefaults.standard.string(forKey: storageKey).flatMap(Appearance.init(rawValue:)) ?? .system
+    }
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .system: "Automatic"
+        case .light: "Light"
+        case .dark: "Dark"
+        }
+    }
+
+    var interfaceStyle: UIUserInterfaceStyle {
+        switch self {
+        case .system: .unspecified
+        case .light: .light
+        case .dark: .dark
+        }
+    }
 }

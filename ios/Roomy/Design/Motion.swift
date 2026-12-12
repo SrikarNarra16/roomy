@@ -13,7 +13,8 @@ extension Animation {
     static let roomySnappy = Animation.spring(response: 0.28, dampingFraction: 0.82)
 }
 
-/// Cards rise into place one after another the first time a screen appears.
+/// The first time a screen appears, its sections fade in from top to bottom with a few points of lift.
+/// Kept small on purpose: it should feel like the page settling, not like cards flying in.
 struct StaggeredAppear: ViewModifier {
     let index: Int
     @Binding var visible: Bool
@@ -22,9 +23,9 @@ struct StaggeredAppear: ViewModifier {
     func body(content: Content) -> some View {
         content
             .opacity(visible ? 1 : 0)
-            .offset(y: visible || reduceMotion ? 0 : 14)
-            .scaleEffect(visible || reduceMotion ? 1 : 0.985, anchor: .top)
-            .animation(reduceMotion ? .easeOut(duration: 0.2) : .roomyEntrance.delay(Double(index) * 0.045), value: visible)
+            .offset(y: visible || reduceMotion ? 0 : 6)
+            .animation(reduceMotion ? .easeOut(duration: 0.2)
+                       : .easeOut(duration: 0.4).delay(Double(min(index, 8)) * 0.03), value: visible)
     }
 }
 

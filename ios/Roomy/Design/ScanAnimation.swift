@@ -1,11 +1,11 @@
 import SwiftUI
 
-// The scanning look: a mint comet that circles the storage ring, and a progress bar with a soft light
+// The scanning look: a mint comet that circles the storage ring, and a hairline progress bar with a soft light
 // passing along it. Both stay still when Reduce Motion is on, and neither is read out by VoiceOver.
 
 /// A short mint arc that circles a ring while Roomy scans, fading out towards its tail.
 struct ScanSweep: View {
-    var lineWidth: CGFloat = 12
+    var lineWidth: CGFloat = 7
     /// Seconds for one turn.
     var period: Double = 1.8
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -32,7 +32,7 @@ struct ScanSweep: View {
 /// A slim mint bar that fills as the scan goes, with a soft light gliding along the filled part.
 struct ScanProgressBar: View {
     var fraction: Double
-    var height: CGFloat = 8
+    var height: CGFloat = 4
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -57,14 +57,14 @@ struct ScanProgressBar: View {
 
     private struct Glint: View {
         let width: CGFloat
-        private let glintWidth: CGFloat = 56
+        private let glintWidth: CGFloat = 72
         private let period = 1.6
 
         var body: some View {
             TimelineView(.animation) { context in
                 let t = context.date.timeIntervalSinceReferenceDate
                 let phase = t.truncatingRemainder(dividingBy: period) / period
-                LinearGradient(colors: [.white.opacity(0), .white.opacity(0.45), .white.opacity(0)],
+                LinearGradient(colors: [.white.opacity(0), .white.opacity(0.55), .white.opacity(0)],
                                startPoint: .leading, endPoint: .trailing)
                     .frame(width: glintWidth)
                     .offset(x: -glintWidth + (width + glintWidth) * phase)

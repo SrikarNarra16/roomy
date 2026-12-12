@@ -37,3 +37,15 @@ Reads at 29 px. App icon: mint door-arc on a deep ink-to-teal tile.
 ## Motion
 Card swipe with spring physics (stiffness 260, damping 22), tilt follows finger, haptic tick at decision
 threshold. Storage ring fills mint as space is freed; numbers roll.
+
+## Current look in the app (December 2026)
+The iPhone and iPad app now uses a quieter system, and `ios/Shared/Theme.swift` is the source of truth for it:
+- **Colour:** ink on warm paper (canvas #F6F6F3, surface #FFFFFF, ink #141414; dark canvas #0B0B0C, surface #161617,
+  ink #F2F2EF). Buttons are ink with paper text. Mint (#0E9B7B, dark #4FD6AE) is kept for room, progress, ticks and
+  selection; link mint #0A7F64 (dark #5EDDB8). Danger #D93A3F on the final delete only.
+- **Type:** New York (the system serif) for the wordmark and editorial headlines; SF Pro for everything else, with
+  tabular figures for numbers. No rounded type.
+- **Shape:** 16 pt corners on surfaces, 8 pt on small thumbnails, hairline (0.5 pt) borders instead of shadows,
+  plain SF Symbols with no tinted tiles behind them.
+- **Appearance:** follows the system, or Light or Dark from Settings.
+- `tools/contrast.py` and `RoomyTests/ThemeTests.swift` check every text pair passes WCAG AA in both themes.

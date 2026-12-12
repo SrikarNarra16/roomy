@@ -55,7 +55,9 @@ struct ScanRangeSheet: View {
                     }
                 }
             }
-            .tint(Color.roomyMint)
+            .tint(Color.roomyLink)
+            .scrollContentBackground(.hidden)
+            .background(Color.roomyCanvas.ignoresSafeArea())
             .navigationTitle("Photos to scan")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -71,7 +73,7 @@ struct ScanRangeSheet: View {
             Text(title).foregroundStyle(Color.roomyInk)
             Spacer()
             if selected {
-                Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(Color.roomyMint)
+                Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(Color.roomyLink)
                     .accessibilityHidden(true)
             }
         }

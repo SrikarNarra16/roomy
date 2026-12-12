@@ -119,9 +119,8 @@ struct InfoSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Spacing.l) {
                     VStack(alignment: .leading, spacing: Spacing.m) {
-                        IconTile(systemImage: page.icon, size: 48)
                         Text(page.summary)
-                            .font(.roomyTitle3).foregroundStyle(Color.roomyInk)
+                            .font(.roomyEditorialTitle).foregroundStyle(Color.roomyInk)
                             .fixedSize(horizontal: false, vertical: true)
                         if page != .help {
                             Text(InfoPage.updated).font(.footnote).foregroundStyle(Color.roomyMuted)
@@ -206,7 +205,7 @@ private struct FAQRow: View {
                 Haptics.tick()
             } label: {
                 HStack(alignment: .firstTextBaseline, spacing: Spacing.m) {
-                    Text(block.heading).font(.roomyHeadline).foregroundStyle(Color.roomyInk)
+                    Text(block.heading).font(.body.weight(.medium)).foregroundStyle(Color.roomyInk)
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
@@ -234,6 +233,8 @@ private struct FAQRow: View {
         }
         .background(Color.roomySurface, in: RoundedRectangle(cornerRadius: Spacing.corner, style: .continuous))
         .clipShape(RoundedRectangle(cornerRadius: Spacing.corner, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: Spacing.corner, style: .continuous)
+            .strokeBorder(Color.roomyLine, lineWidth: Spacing.hairline))
     }
 }
 

@@ -15,6 +15,7 @@ struct RoomyApp: App {
                 }
                 .onChange(of: scenePhase) { _, phase in
                     guard phase == .active else { return }
+                    AppearanceController.apply(.saved, animated: false)
                     model.becameActive()
                 }
         }
@@ -23,6 +24,7 @@ struct RoomyApp: App {
 
 struct RootView: View {
     @Environment(AppModel.self) private var model
+    @AppStorage(Appearance.storageKey) private var appearance: Appearance = .system
 
     var body: some View {
         Group {
@@ -36,6 +38,28 @@ struct RootView: View {
         }
         .animation(.roomySpring, value: model.hasOnboarded)
         .background(Color.roomyCanvas.ignoresSafeArea())
+        .onAppear { AppearanceController.apply(appearance, animated: false) }
+        .onChange(of: appearance) { _, new in AppearanceController.apply(new, animated: true) }
+    }
+}
+
+/// Puts the Light, Dark or Automatic choice on every window, so sheets, alerts and the keyboard follow it too.
+/// Done on the window rather than with `preferredColorScheme`, which doesn't always let go when set back to Automatic.
+@MainActor
+enum AppearanceController {
+    static func apply(_ appearance: Appearance, animated: Bool) {
+        let windows = UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .flatMap(\.windows)
+        for window in windows where window.overrideUserInterfaceStyle != appearance.interfaceStyle {
+            if animated {
+                UIView.transition(with: window, duration: 0.3, options: .transitionCrossDissolve) {
+                    window.overrideUserInterfaceStyle = appearance.interfaceStyle
+                }
+            } else {
+                window.overrideUserInterfaceStyle = appearance.interfaceStyle
+            }
+        }
     }
 }
 
@@ -44,14 +68,16 @@ struct AccessDeniedView: View {
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        VStack(spacing: Spacing.l) {
+        VStack(alignment: .leading, spacing: Spacing.l) {
+            RoomyWordmark()
             Spacer()
-            IconTile(systemImage: "photo.on.rectangle", size: 88)
-            VStack(spacing: Spacing.s) {
+            VStack(alignment: .leading, spacing: Spacing.s) {
                 Text("Roomy needs your photos to help")
-                    .font(.roomyTitle2).foregroundStyle(Color.roomyInk).multilineTextAlignment(.center)
+                    .font(.roomyEditorial).foregroundStyle(Color.roomyInk)
+                    .fixedSize(horizontal: false, vertical: true)
                 Text("Photo access is turned off. Everything Roomy does happens on your \(Device.name), and nothing is deleted unless you confirm it.")
-                    .foregroundStyle(Color.roomyMuted).multilineTextAlignment(.center)
+                    .foregroundStyle(Color.roomyMuted)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Spacer()
             PrimaryButton(title: "Open Settings") {

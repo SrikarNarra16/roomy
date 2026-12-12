@@ -78,26 +78,23 @@ struct RoomWidgetView: View {
 
     private func summary(_ s: WidgetSnapshot) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Image(systemName: "door.left.hand.open")
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(Color.roomyMint)
+            Text("Roomy").font(.system(.subheadline, design: .serif).weight(.semibold))
+                .foregroundStyle(Color.roomyInk)
             Spacer(minLength: 4)
             if s.reclaimable > 0 {
-                Text("You can make").font(.caption).foregroundStyle(Color.roomyMuted)
+                Text("You can free up").font(.caption).foregroundStyle(Color.roomyMuted)
                 Text(WidgetSnapshot.bytes(s.reclaimable))
-                    .font(.system(.title, design: .rounded).weight(.bold))
+                    .font(.system(.title).weight(.semibold)).monospacedDigit()
                     .foregroundStyle(Color.roomyInk)
                     .minimumScaleFactor(0.6).lineLimit(1)
-                Text("of room").font(.caption).foregroundStyle(Color.roomyMuted)
             } else {
-                Image(systemName: "checkmark.circle.fill")
-                    .font(.system(size: 26)).foregroundStyle(Color.roomyMint)
-                Text("All tidy").font(.system(.headline, design: .rounded)).foregroundStyle(Color.roomyInk)
+                Text("Your library is").font(.caption).foregroundStyle(Color.roomyMuted)
+                Text("All tidy").font(.system(.title2).weight(.semibold)).foregroundStyle(Color.roomyInk)
             }
             if s.streak > 0 {
-                Label("\(s.streak) day streak", systemImage: "flame.fill")
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(Color.roomyLink)
+                Label("\(s.streak) day streak", systemImage: "flame")
+                    .font(.caption2.weight(.medium))
+                    .foregroundStyle(Color.roomyMuted)
                     .padding(.top, 4)
             }
         }
@@ -116,12 +113,11 @@ struct RoomWidgetView: View {
                     Link(destination: RoomyLink.pile(pile.slug).url) {
                         HStack(spacing: 8) {
                             Image(systemName: pile.icon)
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(Color.roomyLink)
-                                .frame(width: 26, height: 26)
-                                .background(Color.roomyAccentSoft, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                                .font(.system(size: 13, weight: .regular))
+                                .foregroundStyle(Color.roomyMuted)
+                                .frame(width: 18)
                             VStack(alignment: .leading, spacing: 0) {
-                                Text(pile.title).font(.subheadline.weight(.semibold))
+                                Text(pile.title).font(.subheadline)
                                     .foregroundStyle(Color.roomyInk).lineLimit(1)
                                 Text("\(pile.count) · \(WidgetSnapshot.bytes(pile.bytes))")
                                     .font(.caption2).foregroundStyle(Color.roomyMuted).monospacedDigit()
@@ -180,12 +176,11 @@ struct MemoriesWidgetView: View {
     var body: some View {
         let onPhoto = entry.showsPhoto
         VStack(alignment: .leading, spacing: 2) {
-            Image(systemName: "calendar")
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(onPhoto ? .white : Color.roomyMint)
+            Text("Roomy").font(.system(.subheadline, design: .serif).weight(.semibold))
+                .foregroundStyle(onPhoto ? .white : Color.roomyInk)
             Spacer(minLength: 4)
             Text("On this day")
-                .font(.system(.headline, design: .rounded))
+                .font(.system(.headline, design: .serif))
                 .foregroundStyle(onPhoto ? .white : Color.roomyInk)
             Text(line)
                 .font(.caption)
@@ -211,9 +206,10 @@ private struct Empty: View {
     let text: String
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Image(systemName: icon).font(.system(size: 18, weight: .semibold)).foregroundStyle(Color.roomyMint)
+            Text("Roomy").font(.system(.subheadline, design: .serif).weight(.semibold))
+                .foregroundStyle(Color.roomyInk)
             Spacer()
-            Text(text).font(.subheadline.weight(.semibold)).foregroundStyle(Color.roomyInk)
+            Text(text).font(.subheadline).foregroundStyle(Color.roomyInk)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }

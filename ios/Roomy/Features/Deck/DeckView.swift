@@ -127,8 +127,8 @@ struct DeckView: View {
         let level = max(0, CGFloat(depth) - lift)
         return ZStack(alignment: .topLeading) {
             AssetImage(id: id)
-                .clipShape(RoundedRectangle(cornerRadius: Spacing.l, style: .continuous))
-                .shadow(color: .black.opacity(depth == 0 ? 0.12 : 0.05), radius: 16, y: 6)
+                .clipShape(RoundedRectangle(cornerRadius: Spacing.corner + 4, style: .continuous))
+                .shadow(color: .black.opacity(depth == 0 ? 0.10 : 0.04), radius: 18, y: 8)
             if isTop {
                 stamp("Delete", icon: "trash.fill", style: .delete, opacity: Double(-drag.width / 100))
                     .padding(Spacing.m)
@@ -178,7 +178,7 @@ struct DeckView: View {
         case .favourite: .roomyAccentFill
         }
         return Label(text, systemImage: icon)
-            .font(.system(.headline, design: .rounded).weight(.bold))
+            .font(.subheadline.weight(.semibold))
             .foregroundStyle(foreground)
             .padding(.horizontal, Spacing.m)
             .frame(minHeight: 40)
@@ -228,8 +228,8 @@ struct DeckView: View {
             RoundButton(icon: "arrow.uturn.backward", tint: .roomyMuted, size: 48, label: "Undo") { undo() }
                 .disabled(history.isEmpty)
             RoundButton(icon: "xmark", tint: .roomyInk, size: 64, label: "Delete") { decide(.delete) }
-            RoundButton(icon: "heart.fill", tint: .roomyMint, size: 48, label: "Favourite") { decide(.favorite) }
-            RoundButton(icon: "checkmark", tint: .roomyOnAccent, size: 64, filled: true, label: "Keep") { decide(.keep) }
+            RoundButton(icon: "heart", tint: .roomyInk, size: 48, label: "Favourite") { decide(.favorite) }
+            RoundButton(icon: "checkmark", tint: .roomyOnButton, size: 64, filled: true, label: "Keep") { decide(.keep) }
         }
         .disabled(index >= queue.count)
         .opacity(index >= queue.count ? 0.4 : 1)
@@ -238,9 +238,10 @@ struct DeckView: View {
 
     private var finished: some View {
         VStack(spacing: Spacing.m) {
-            IconTile(systemImage: queue.isEmpty ? "photo.on.rectangle.angled" : "checkmark", size: 64)
+            IconTile(systemImage: queue.isEmpty ? "photo.on.rectangle.angled" : "checkmark", size: 56)
             Text(queue.isEmpty ? "Nothing here yet" : "That's the whole deck")
-                .font(.roomyTitle2).foregroundStyle(Color.roomyInk)
+                .font(.roomyEditorialTitle).foregroundStyle(Color.roomyInk)
+                .multilineTextAlignment(.center)
             Text(queue.isEmpty
                  ? (source == .onThisDay ? "No photos from this day in past years. Try the Time Machine." : "No photos to show here.")
                  : (marked.isEmpty ? "You kept everything. Nice." : "Review what you marked to make the room."))
@@ -347,11 +348,11 @@ struct RoundButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: icon)
-                .font(.system(size: size * 0.36, weight: .bold))
+                .font(.system(size: size * 0.34, weight: .semibold))
                 .foregroundStyle(isEnabled ? tint : Color.roomyTertiary)
                 .frame(width: size, height: size)
-                .background(filled ? Color.roomyAccentFill : Color.roomySurface, in: Circle())
-                .shadow(color: .black.opacity(0.06), radius: 8, y: 3)
+                .background(filled ? Color.roomyButton : Color.roomySurface, in: Circle())
+                .overlay(Circle().strokeBorder(filled ? .clear : Color.roomyLine, lineWidth: 1))
         }
         .buttonStyle(PressableStyle())
         .accessibilityLabel(label)
@@ -387,7 +388,7 @@ struct MonthPickerView: View {
                     .font(.footnote).foregroundStyle(Color.roomyMuted)
             }
             Button { onPick(.selfies) } label: {
-                Label { Text("Selfies").foregroundStyle(Color.roomyInk) } icon: { Image(systemName: "person.crop.square").foregroundStyle(Color.roomyMint) }
+                Label { Text("Selfies").foregroundStyle(Color.roomyInk) } icon: { Image(systemName: "person.crop.square").foregroundStyle(Color.roomyMuted) }
             }
             ForEach(data.keys.sorted(by: >), id: \.self) { year in
                 Section {

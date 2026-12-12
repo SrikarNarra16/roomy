@@ -143,55 +143,58 @@ struct HomeView: View {
 
     private var scroll: some View {
             ScrollView {
-                VStack(spacing: Spacing.m) {
+                VStack(alignment: .leading, spacing: Spacing.m) {
                     HomeHeader(streak: model.currentStreak) { showSettings = true }
                         .reportsScrollOffset(in: "home")
                         .opacity(collapsed ? 0 : 1)
                         .animation(.roomySnappy, value: collapsed)
                         .staggered(0, visible: $appeared)
                     if model.access == .limited { LimitedAccessCard().staggered(1, visible: $appeared) }
-                    HeroCard().staggered(1, visible: $appeared)
-                    Card(padding: 0) {
-                        RowLink(systemImage: "calendar", title: model.scanRange.title(),
-                                subtitle: rangeSubtitle, trailing: "Change") { showRange = true }
-                    }
-                    .accessibilityHint("Choose which photos Roomy scans, by date")
-                    .staggered(1, visible: $appeared)
-                    MemoriesCard(ids: model.onThisDayIds,
-                                 hint: model.scanRange.reachesPastYears() ? nil : "Scan all time to find memories from past years") {
-                        show(model.onThisDayCount > 0 ? .deck(.onThisDay) : .months)
-                    }
-                    .zoomSource("memories", in: zoom)
-                    .staggered(2, visible: $appeared)
+                    HeroSummary(scanned: scannedLine).staggered(1, visible: $appeared)
 
-                    SectionHeader(title: "Clean up").staggered(3, visible: $appeared)
-                    pilesGrid
+                    if !model.onThisDayIds.isEmpty {
+                        MemoriesCard(ids: model.onThisDayIds) { show(.deck(.onThisDay)) }
+                            .zoomSource("memories", in: zoom)
+                            .staggered(2, visible: $appeared)
+                    }
 
-                    SectionHeader(title: "Look back").staggered(10, visible: $appeared)
+                    SectionHeader(title: "Clean up", actionTitle: model.scanRange.title()) { showRange = true }
+                        .accessibilityHint("Choose which photos Roomy scans, by date")
+                        .staggered(3, visible: $appeared)
+                    piles.staggered(4, visible: $appeared)
+
+                    SectionHeader(title: "Look back").staggered(5, visible: $appeared)
                     Card(padding: 0) {
                         VStack(spacing: 0) {
+                            if model.onThisDayIds.isEmpty {
+                                RowLink(systemImage: "calendar", title: "On this day",
+                                        subtitle: model.scanRange.reachesPastYears()
+                                            ? "No photos from today in past years"
+                                            : "Scan all time to find memories from past years") { show(.months) }
+                                RowDivider()
+                            }
                             RowLink(systemImage: "clock.arrow.circlepath", title: "Time Machine",
                                     subtitle: "Swipe through any month or year") { show(.months) }
                             RowDivider()
-                            RowLink(systemImage: "gift", title: "Your \(String(year)) in photos",
-                                    subtitle: "Your year, wrapped") { show(.wrapped) }
+                            RowLink(systemImage: "sparkle", title: "Your \(String(year)) in photos",
+                                    subtitle: "A short recap you can share") { show(.wrapped) }
                             RowDivider()
                             RowLink(systemImage: "person.crop.square", title: "Selfies",
                                     subtitle: selfieSubtitle) { show(.deck(.selfies)) }
                         }
                     }
-                    .staggered(11, visible: $appeared)
+                    .staggered(6, visible: $appeared)
 
                     if !model.isPro {
                         Card(padding: 0) {
-                            RowLink(systemImage: "sparkles", title: "Roomy Pro",
+                            RowLink(systemImage: "plus.circle", title: "Roomy Pro",
                                     subtitle: "\(model.remaining(.smartGroup)) of \(Quota.freeSmartGroupsPerDay) free smart picks left today",
                                     trailing: "See plans") { showPaywall = true }
                         }
-                        .staggered(12, visible: $appeared)
+                        .staggered(7, visible: $appeared)
                     }
 
-                    PrivacyFooter().staggered(13, visible: $appeared)
+                    PrivacyFooter().staggered(8, visible: $appeared)
                 }
                 .padding(.horizontal, Spacing.m)
                 .padding(.bottom, Spacing.xl)
@@ -204,10 +207,11 @@ struct HomeView: View {
 
     private var year: Int { Calendar.current.component(.year, from: Date()) }
 
-    private var rangeSubtitle: String {
+    /// How much of the library the last scan covered, for the line under the big number.
+    private var scannedLine: String {
         let n = model.result.orderedIds.count
-        if model.isScanning && model.showsPartialResults { return "Photos to scan, by date taken" }
-        return n == 1 ? "1 photo or video scanned" : "\(n.formatted()) photos and videos scanned"
+        let items = n == 1 ? "1 photo or video" : "\(n.formatted()) photos and videos"
+        return model.scanRange.isAllTime ? items : "\(items) from \(model.scanRange.phrase())"
     }
 
     private var selfieSubtitle: String {
@@ -232,17 +236,18 @@ struct HomeView: View {
         if wide { detailPath = target } else { path = target }
     }
 
-    private var pilesGrid: some View {
-        // Two tiles side by side in every sidebar and phone width; one at the largest text sizes.
-        let columns = Layout.tileColumns(accessibilityText: typeSize.isAccessibilitySize)
-        return LazyVGrid(columns: columns, spacing: Spacing.m) {
-            ForEach(Array(PileKind.allCases.enumerated()), id: \.element) { index, kind in
-                PileTile(kind: kind, count: count(kind), bytes: model.pile(kind)?.reclaimableBytes ?? 0,
-                         loading: loading(kind)) {
-                    show(kind == .similar ? .groups : .pile(kind))
+    /// The six piles as one grouped list, each with a photo from the pile so you can see what's inside.
+    private var piles: some View {
+        Card(padding: 0) {
+            VStack(spacing: 0) {
+                ForEach(Array(PileKind.allCases.enumerated()), id: \.element) { index, kind in
+                    if index > 0 { RowDivider(inset: Spacing.m + PileRow.thumb + RowLink.gap) }
+                    PileRow(kind: kind, count: count(kind), bytes: model.pile(kind)?.reclaimableBytes ?? 0,
+                            coverId: model.pile(kind)?.itemIds.first, loading: loading(kind)) {
+                        show(kind == .similar ? .groups : .pile(kind))
+                    }
+                    .zoomSource(kind, in: zoom)
                 }
-                .zoomSource(kind, in: zoom)
-                .staggered(4 + index, visible: $appeared)
             }
         }
     }
@@ -271,14 +276,12 @@ private struct HomeHeader: View {
 
     var body: some View {
         HStack(spacing: Spacing.s) {
-            RoomyMark().frame(width: 28, height: 28)
-            Text("Roomy").font(.roomyTitle2).foregroundStyle(Color.roomyInk)
-                .accessibilityAddTraits(.isHeader)
+            RoomyWordmark()
             Spacer()
             if streak > 0 { StreakChip(days: streak) }
             CircleIconButton(systemImage: "gearshape", label: "Settings", action: onSettings)
         }
-        .padding(.top, Spacing.s)
+        .padding(.top, Spacing.xs)
     }
 }
 
@@ -289,17 +292,17 @@ private struct CompactTitleBar: View {
 
     var body: some View {
         ZStack {
-            Text("Roomy").font(.roomyHeadline).foregroundStyle(Color.roomyInk)
+            Text("Roomy").font(.system(.headline, design: .serif)).foregroundStyle(Color.roomyInk)
             HStack {
                 Spacer()
-                CircleIconButton(systemImage: "gearshape", label: "Settings", size: 32, action: onSettings)
+                CircleIconButton(systemImage: "gearshape", label: "Settings", size: 30, action: onSettings)
             }
         }
-        .padding(.horizontal, Spacing.m)
+        .padding(.horizontal, Spacing.s)
         .frame(height: 44)
         .background {
             Rectangle().fill(.bar)
-                .overlay(alignment: .bottom) { Rectangle().fill(Color.roomyLine).frame(height: 0.5) }
+                .overlay(alignment: .bottom) { Rectangle().fill(Color.roomyLine).frame(height: Spacing.hairline) }
                 .ignoresSafeArea(edges: .top)
         }
         .opacity(visible ? 1 : 0)
@@ -310,27 +313,34 @@ private struct CompactTitleBar: View {
     }
 }
 
+/// Days in a row with a clean-up. Plain figures, no badge.
 struct StreakChip: View {
     let days: Int
     var body: some View {
-        HStack(spacing: Spacing.xs) {
-            Image(systemName: "flame.fill").foregroundStyle(Color.roomyMint)
-            Text("\(days)").foregroundStyle(Color.roomyInk).monospacedDigit()
+        HStack(spacing: 3) {
+            Image(systemName: "flame").font(.footnote.weight(.medium))
+            Text("\(days)").monospacedDigit()
         }
-        .font(.system(.subheadline, design: .rounded).weight(.semibold))
-        .padding(.horizontal, 12)
-        .frame(height: 36)
-        .background(Color.roomySurface, in: Capsule())
+        .font(.subheadline.weight(.medium))
+        .foregroundStyle(Color.roomyMuted)
+        .padding(.horizontal, Spacing.s)
+        .frame(minHeight: 44)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(days) day cleaning streak")
     }
 }
 
-// MARK: - Hero
+// MARK: - Summary
 
-private struct HeroCard: View {
+/// The top of the home screen: one big number set straight on the page, the storage ring beside it,
+/// and a single line about the device underneath. No card, so the number is the first thing you see.
+private struct HeroSummary: View {
+    /// "1,204 photos and videos from the last 3 months".
+    let scanned: String
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .largeTitle) private var numberSize: CGFloat = 52
+    @ScaledMetric(relativeTo: .largeTitle) private var ringSize: CGFloat = 76
     @State private var ringReady = false
 
     private enum Mode { case scanning, room, tidy, empty }
@@ -342,76 +352,33 @@ private struct HeroCard: View {
     }
 
     var body: some View {
-        Card {
-            VStack(alignment: .leading, spacing: Spacing.m) {
-                let layout = typeSize.isAccessibilitySize
-                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.m))
-                    : AnyLayout(HStackLayout(spacing: Spacing.l))
-                layout {
-                    ZStack {
-                        StorageRing(used: ringReady ? usedFraction : 0, reclaimable: ringReady ? reclaimFraction : 0)
-                        if model.isScanning {
-                            ScanSweep().transition(.opacity)
-                        }
-                        VStack(spacing: 0) {
-                            let percent = ringReady ? Int((usedFraction * 100).rounded()) : 0
-                            Text("\(percent)%")
-                                .font(.roomyNumber).foregroundStyle(Color.roomyInk)
-                                .contentTransition(.numericText(value: Double(percent)))
-                            Text("full").font(.caption).foregroundStyle(Color.roomyMuted)
-                        }
+        VStack(alignment: .leading, spacing: Spacing.m) {
+            let layout = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.m))
+                : AnyLayout(HStackLayout(alignment: .center, spacing: Spacing.m))
+            layout {
+                VStack(alignment: .leading, spacing: Spacing.xs) {
+                    Text(kicker).font(.subheadline).foregroundStyle(Color.roomyMuted)
+                    headline
+                    if let detail {
+                        Text(detail).font(.subheadline).foregroundStyle(Color.roomyMuted)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .contentTransition(.opacity)
                     }
-                    .frame(width: 96, height: 96)
-                    .onAppear {
-                        guard !ringReady else { return }
-                        withAnimation(.spring(response: 1.0, dampingFraction: 0.9).delay(0.2)) { ringReady = true }
-                    }
-
-                    VStack(alignment: .leading, spacing: Spacing.xs) {
-                        Text(kicker).font(.subheadline).foregroundStyle(Color.roomyMuted)
-                        headline
-                        if let detail {
-                            Text(detail).font(.subheadline).foregroundStyle(Color.roomyMuted)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
-                    Spacer(minLength: 0)
                 }
+                Spacer(minLength: 0)
+                ring
+            }
 
-                if model.isScanning {
-                    VStack(alignment: .leading, spacing: Spacing.s) {
-                        ScanProgressBar(fraction: model.scanFraction)
-                        HStack(spacing: Spacing.s) {
-                            ScanSteps(step: step)
-                            Text(stageText)
-                                .font(.footnote).foregroundStyle(Color.roomyMuted)
-                                .contentTransition(.opacity)
-                                .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
-                            Spacer(minLength: Spacing.s)
-                            let percent = Int((model.scanFraction * 100).rounded(.down))
-                            Text("\(percent)%")
-                                .font(.footnote.weight(.semibold)).foregroundStyle(Color.roomyInk)
-                                .monospacedDigit()
-                                .contentTransition(.numericText(value: Double(percent)))
-                        }
-                        .animation(.roomySnappy, value: model.scanStage)
-                        .animation(.roomySnappy, value: Int(model.scanFraction * 100))
-                    }
-                    .transition(.opacity)
-                } else if model.storage.total > 0 {
-                    Rectangle().fill(Color.roomyLine).frame(height: 0.5)
-                    HStack {
-                        Text(deviceName).foregroundStyle(Color.roomyMuted)
-                        Spacer()
-                        Text("\(Format.bytes(model.storage.available)) free of \(Format.bytes(model.storage.total))")
-                            .foregroundStyle(Color.roomyInk).monospacedDigit()
-                    }
-                    .font(.subheadline)
-                    .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
-                    .minimumScaleFactor(0.8)
-                }
+            if model.isScanning {
+                progress.transition(.opacity)
+            } else if model.storage.total > 0 {
+                storageLine.transition(.opacity)
             }
         }
+        .padding(.horizontal, Spacing.xs)
+        .padding(.top, Spacing.m)
+        .padding(.bottom, Spacing.s)
         .accessibilityElement(children: .combine)
         .animation(.roomyEntrance, value: model.isScanning)
         // Light taps as a scan the person is waiting on moves to its next step, and when it finishes.
@@ -423,6 +390,63 @@ private struct HeroCard: View {
             guard was, !now, model.showsPartialResults else { return }
             if model.reclaimable > 0 { Haptics.success() } else { Haptics.tick() }
         }
+    }
+
+    private var ring: some View {
+        ZStack {
+            StorageRing(used: ringReady ? usedFraction : 0, reclaimable: ringReady ? reclaimFraction : 0)
+            if model.isScanning {
+                ScanSweep().transition(.opacity)
+            }
+            VStack(spacing: 0) {
+                let percent = ringReady ? Int((usedFraction * 100).rounded()) : 0
+                Text("\(percent)%")
+                    .font(.footnote.weight(.semibold)).monospacedDigit()
+                    .foregroundStyle(Color.roomyInk)
+                    .contentTransition(.numericText(value: Double(percent)))
+                Text("full").font(.caption2).foregroundStyle(Color.roomyMuted)
+            }
+        }
+        .frame(width: ringSize, height: ringSize)
+        .onAppear {
+            guard !ringReady else { return }
+            withAnimation(.spring(response: 1.0, dampingFraction: 0.9).delay(0.2)) { ringReady = true }
+        }
+    }
+
+    private var progress: some View {
+        VStack(alignment: .leading, spacing: Spacing.s) {
+            ScanProgressBar(fraction: model.scanFraction)
+            HStack(spacing: Spacing.s) {
+                ScanSteps(step: step)
+                Text(stageText)
+                    .font(.footnote).foregroundStyle(Color.roomyMuted)
+                    .contentTransition(.opacity)
+                    .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
+                Spacer(minLength: Spacing.s)
+                let percent = Int((model.scanFraction * 100).rounded(.down))
+                Text("\(percent)%")
+                    .font(.footnote.weight(.semibold)).foregroundStyle(Color.roomyInk)
+                    .monospacedDigit()
+                    .contentTransition(.numericText(value: Double(percent)))
+            }
+            .animation(.roomySnappy, value: model.scanStage)
+            .animation(.roomySnappy, value: Int(model.scanFraction * 100))
+        }
+    }
+
+    private var storageLine: some View {
+        HStack(spacing: Spacing.s) {
+            Text(deviceName).foregroundStyle(Color.roomyMuted)
+            Spacer()
+            Text("\(Format.bytes(model.storage.available)) free of \(Format.bytes(model.storage.total))")
+                .foregroundStyle(Color.roomyInk).monospacedDigit()
+        }
+        .font(.footnote)
+        .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
+        .minimumScaleFactor(0.8)
+        .padding(.top, Spacing.s)
+        .overlay(alignment: .top) { Rectangle().fill(Color.roomyLine).frame(height: Spacing.hairline) }
     }
 
     /// Which of the three steps the scan is on, for the step dots.
@@ -438,37 +462,40 @@ private struct HeroCard: View {
     @ViewBuilder private var headline: some View {
         switch mode {
         case .room:
-            SizeText(bytes: model.reclaimable, font: .roomyDisplay)
+            SizeText(bytes: model.reclaimable, font: .system(size: numberSize, weight: .semibold).monospacedDigit(),
+                     tracking: -1.2)
                 .foregroundStyle(Color.roomyInk)
-                .lineLimit(1).minimumScaleFactor(0.6)
+                .lineLimit(1).minimumScaleFactor(0.5)
         case .scanning:
-            Text("Scanning").font(.roomyDisplay).foregroundStyle(Color.roomyInk)
-                .lineLimit(1).minimumScaleFactor(0.6)
+            Text("Scanning").font(.system(size: numberSize, weight: .semibold)).tracking(-1.2)
+                .foregroundStyle(Color.roomyInk)
+                .lineLimit(1).minimumScaleFactor(0.5)
         case .tidy:
-            Text("All tidy").font(.roomyDisplay).foregroundStyle(Color.roomyInk)
-                .lineLimit(1).minimumScaleFactor(0.6)
+            Text("All tidy").font(.system(size: numberSize, weight: .semibold)).tracking(-1.2)
+                .foregroundStyle(Color.roomyInk)
+                .lineLimit(1).minimumScaleFactor(0.5)
         case .empty:
-            Text("No photos").font(.roomyTitle2).foregroundStyle(Color.roomyInk)
+            Text("No photos yet").font(.roomyEditorialTitle).foregroundStyle(Color.roomyInk)
         }
     }
 
     private var kicker: String {
         switch mode {
-        case .room: "Ready to clear"
+        case .room: "You can free up"
         case .scanning: "Looking for room"
         case .tidy: "Your library is"
-        case .empty: "Nothing here yet"
+        case .empty: model.scanRange.isAllTime ? "Your library" : "In \(model.scanRange.phrase())"
         }
     }
 
     private var detail: String? {
         switch mode {
-        case .room: "Pick a pile below to start"
+        case .room: model.isScanning ? "Found so far, still looking" : "Across \(scanned)"
         case .scanning: nil
-        case .tidy: "Nothing to clear right now"
+        case .tidy: "Nothing to clear in \(scanned)"
         case .empty:
             if model.access == .limited { "Allow access to more photos to start" }
-            else if !model.scanRange.isAllTime { "No photos from \(model.scanRange.phrase()). Try a longer range below." }
+            else if !model.scanRange.isAllTime { "Try a longer range under Clean up" }
             else { "Roomy finds room as your library grows" }
         }
     }
@@ -503,109 +530,92 @@ private struct HeroCard: View {
 
 // MARK: - On this day
 
+/// Today's memory, shown as the photo itself with a few words set over it.
 private struct MemoriesCard: View {
     let ids: [String]
-    /// Said instead of the usual line when the scan range can't reach past years.
-    var hint: String?
     let action: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         Button(action: action) {
-            Card {
-                HStack(spacing: Spacing.m) {
-                    VStack(alignment: .leading, spacing: Spacing.xs) {
-                        Text("ON THIS DAY")
-                            .font(.caption.weight(.semibold)).tracking(0.6)
-                            .foregroundStyle(Color.roomyLink)
-                        Text(title).font(.roomyTitle2).foregroundStyle(Color.roomyInk)
-                        Text(subtitle).font(.subheadline).foregroundStyle(Color.roomyMuted)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    Spacer(minLength: Spacing.s)
-                    if ids.isEmpty {
-                        IconTile(systemImage: "clock.arrow.circlepath", size: 56)
-                    } else {
-                        PhotoStack(ids: Array(ids.suffix(3)))
-                    }
+            ZStack(alignment: .bottomLeading) {
+                Color.clear
+                    .aspectRatio(typeSize.isAccessibilitySize ? 1 : 16.0 / 10.0, contentMode: .fit)
+                    .overlay { if let id = ids.last { AssetImage(id: id) } }
+                    .clipped()
+                // A soft shade at the bottom so the words read on any photo.
+                LinearGradient(stops: [.init(color: .black.opacity(0), location: 0.35),
+                                       .init(color: .black.opacity(0.62), location: 1)],
+                               startPoint: .top, endPoint: .bottom)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("On this day").font(.footnote.weight(.medium)).foregroundStyle(.white.opacity(0.85))
+                    Text(title).font(.roomyEditorialTitle).foregroundStyle(.white)
+                    Text("Swipe left to clear, right to keep")
+                        .font(.footnote).foregroundStyle(.white.opacity(0.85))
+                        .fixedSize(horizontal: false, vertical: true)
                 }
+                .padding(Spacing.m)
             }
+            .clipShape(RoundedRectangle(cornerRadius: Spacing.corner, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: Spacing.corner, style: .continuous))
         }
-        .buttonStyle(PressableStyle())
-        .accessibilityElement(children: .combine)
+        .buttonStyle(PressableStyle(scale: 0.985))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("On this day, \(title)")
+        .accessibilityHint("Swipe through photos from today's date in past years")
         .accessibilityAddTraits(.isButton)
     }
 
     private var title: String {
-        switch ids.count {
-        case 0: "No memories today"
-        case 1: "1 memory"
-        default: "\(ids.count) memories"
-        }
-    }
-
-    private var subtitle: String {
-        if !ids.isEmpty { return "Swipe left to clear, right to keep" }
-        return hint ?? "Swipe through any month in the Time Machine"
-    }
-}
-
-/// Up to three photos fanned out like prints on a table.
-private struct PhotoStack: View {
-    let ids: [String]
-
-    var body: some View {
-        ZStack {
-            ForEach(Array(ids.enumerated()), id: \.element) { index, id in
-                let fromTop = ids.count - 1 - index
-                AssetImage(id: id)
-                    .frame(width: 60, height: 60)
-                    .clipShape(RoundedRectangle(cornerRadius: Spacing.cornerSmall, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: Spacing.cornerSmall, style: .continuous)
-                        .stroke(Color.roomySurface, lineWidth: 2))
-                    .rotationEffect(.degrees(Double(fromTop) * -8))
-                    .offset(x: CGFloat(fromTop) * -10)
-                    .shadow(color: .black.opacity(0.08), radius: 4, y: 2)
-            }
-        }
-        .frame(width: 84, height: 72)
-        .accessibilityHidden(true)
+        ids.count == 1 ? "1 memory" : "\(ids.count) memories"
     }
 }
 
 // MARK: - Piles
 
-/// One cleaning pile. Every tile is the same size, with the status line in the same place.
-private struct PileTile: View {
+/// One cleaning pile as a row: a photo from the pile, its name and count, and how much room it makes.
+private struct PileRow: View {
     let kind: PileKind
     let count: Int
     let bytes: Int64
+    let coverId: String?
     let loading: Bool
     let action: () -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
-    @ScaledMetric(relativeTo: .headline) private var height: CGFloat = 128
+
+    static let thumb: CGFloat = 44
 
     var body: some View {
         Button(action: action) {
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(alignment: .top) {
-                    IconTile(systemImage: kind.icon, muted: isEmpty)
-                    Spacer()
-                    if loading { ProgressView().controlSize(.small).tint(Color.roomyMint) }
+            HStack(spacing: RowLink.gap) {
+                cover
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(kind.title).font(.body).foregroundStyle(isEmpty ? Color.roomyMuted : Color.roomyInk)
+                        .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
+                    status
                 }
                 Spacer(minLength: Spacing.s)
-                Text(kind.shortTitle)
-                    .font(.roomyHeadline).foregroundStyle(Color.roomyInk)
-                    .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
-                    .minimumScaleFactor(0.85)
-                    .padding(.bottom, 2)
-                status
+                if loading && count == 0 {
+                    ProgressView().controlSize(.small)
+                } else if count > 0 {
+                    Text(Format.bytes(bytes))
+                        .font(.subheadline.weight(.semibold)).monospacedDigit()
+                        .foregroundStyle(Color.roomyInk)
+                        .contentTransition(.numericText(value: Double(bytes)))
+                        .lineLimit(1)
+                        .fixedSize()
+                }
+                if !isEmpty {
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Color.roomyTertiary)
+                }
             }
-            .padding(Spacing.m)
-            .frame(maxWidth: .infinity, minHeight: typeSize.isAccessibilitySize ? nil : height, alignment: .leading)
-            .background(Color.roomySurface, in: RoundedRectangle(cornerRadius: Spacing.corner, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: Spacing.corner, style: .continuous))
+            .padding(.vertical, 10)
+            .padding(.horizontal, Spacing.m)
+            .contentShape(Rectangle())
         }
-        .buttonStyle(PressableStyle(scale: 0.96))
+        .buttonStyle(PressableStyle(scale: 1))
         .disabled(isEmpty)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityText)
@@ -614,18 +624,32 @@ private struct PileTile: View {
 
     private var isEmpty: Bool { count == 0 && !loading }
 
+    @ViewBuilder private var cover: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: Spacing.cornerSmall, style: .continuous).fill(Color.roomySurface2)
+            if let coverId, count > 0 {
+                AssetImage(id: coverId)
+                    .clipShape(RoundedRectangle(cornerRadius: Spacing.cornerSmall, style: .continuous))
+                    .transition(.opacity)
+            } else {
+                Image(systemName: kind.icon)
+                    .font(.system(size: 17, weight: .regular))
+                    .foregroundStyle(isEmpty ? Color.roomyTertiary : Color.roomyMuted)
+            }
+        }
+        .frame(width: Self.thumb, height: Self.thumb)
+        .accessibilityHidden(true)
+    }
+
     @ViewBuilder private var status: some View {
         if isEmpty {
             AllClearLabel()
         } else if count == 0 {
-            Text("Checking…").font(.subheadline).foregroundStyle(Color.roomyMuted)
+            Text("Checking…").font(.footnote).foregroundStyle(Color.roomyMuted)
         } else {
-            let size = Text(kind.shrinks ? "save \(Format.bytes(bytes))" : Format.bytes(bytes))
-                .foregroundStyle(Color.roomyInk).fontWeight(.semibold)
-            Text("\(count) \(kind.noun(count))  \(size)")
-                .font(.subheadline)
-                .foregroundStyle(Color.roomyMuted)
-                .lineLimit(1).minimumScaleFactor(0.8)
+            Text("\(count.formatted()) \(kind.noun(count))\(kind.shrinks ? " to shrink" : "")")
+                .font(.footnote).foregroundStyle(Color.roomyMuted)
+                .lineLimit(typeSize.isAccessibilitySize ? 2 : 1).minimumScaleFactor(0.85)
                 .contentTransition(.numericText(value: Double(count)))
         }
     }
@@ -633,7 +657,8 @@ private struct PileTile: View {
     private var accessibilityText: String {
         if isEmpty { return "\(kind.title), all clear" }
         if count == 0 { return "\(kind.title), checking" }
-        return "\(kind.title), \(count) \(kind.noun(count)), \(Format.bytes(bytes))"
+        let size = kind.shrinks ? "saves \(Format.bytes(bytes))" : Format.bytes(bytes)
+        return "\(kind.title), \(count) \(kind.noun(count)), \(size)"
     }
 }
 
@@ -644,7 +669,7 @@ private struct LimitedAccessCard: View {
     @Environment(\.openURL) private var openURL
     var body: some View {
         Card {
-            HStack(alignment: .top, spacing: Spacing.m) {
+            HStack(alignment: .top, spacing: RowLink.gap) {
                 IconTile(systemImage: "photo.badge.exclamationmark")
                 VStack(alignment: .leading, spacing: Spacing.xs) {
                     Text("Roomy can see some of your photos").font(.roomyHeadline).foregroundStyle(Color.roomyInk)
@@ -673,11 +698,13 @@ private struct LimitedAccessCard: View {
 /// The right-hand column on iPad before anything is picked.
 private struct DetailPlaceholder: View {
     var body: some View {
-        ContentUnavailableView {
-            Label("Pick a pile to start", systemImage: "square.grid.2x2")
-        } description: {
+        VStack(spacing: Spacing.m) {
+            RoomyMark(color: .roomyTertiary).frame(width: 44, height: 44)
+            Text("Pick a pile to start").font(.roomyEditorialTitle).foregroundStyle(Color.roomyInk)
             Text("Look-alikes, blurry shots, screenshots and big videos open here.")
+                .font(.subheadline).foregroundStyle(Color.roomyMuted).multilineTextAlignment(.center)
         }
+        .padding(Spacing.l)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.roomyCanvas.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
@@ -686,10 +713,10 @@ private struct DetailPlaceholder: View {
 
 private struct PrivacyFooter: View {
     var body: some View {
-        Label("Everything stays on your \(Device.name)", systemImage: "lock.fill")
+        Label("Everything stays on your \(Device.name)", systemImage: "lock")
             .font(.footnote)
             .foregroundStyle(Color.roomyMuted)
             .frame(maxWidth: .infinity)
-            .padding(.top, Spacing.s)
+            .padding(.top, Spacing.m)
     }
 }

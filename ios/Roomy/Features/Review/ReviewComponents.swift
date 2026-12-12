@@ -235,7 +235,7 @@ struct ConfirmBar: View {
     }
 }
 
-/// The moment after a delete: a ring fills, a tick lands, and the number of gigabytes takes the stage.
+/// The moment after a delete: a thin ring closes, a tick lands, and the room you made takes the page.
 struct DoneView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -244,8 +244,7 @@ struct DoneView: View {
     let count: Int
     @State private var progress: CGFloat = 0
     @State private var landed = false
-    @State private var burst = false
-    @ScaledMetric(relativeTo: .largeTitle) private var numberSize: CGFloat = 56
+    @ScaledMetric(relativeTo: .largeTitle) private var numberSize: CGFloat = 60
 
     var body: some View {
         // Fills the sheet like a poster, but scrolls when big text or a landscape phone leaves too little height.
@@ -265,25 +264,24 @@ struct DoneView: View {
         VStack(spacing: Spacing.l) {
             Spacer()
             ZStack {
-                confetti
-                Circle().stroke(Color.roomyAccentSoft, lineWidth: 10)
+                Circle().stroke(Color.roomySurface2, lineWidth: 3)
                 Circle()
                     .trim(from: 0, to: progress)
-                    .stroke(Color.roomyMint, style: StrokeStyle(lineWidth: 10, lineCap: .round))
+                    .stroke(Color.roomyMint, style: StrokeStyle(lineWidth: 3, lineCap: .round))
                     .rotationEffect(.degrees(-90))
                 Image(systemName: "checkmark")
-                    .font(.system(size: 44, weight: .bold, design: .rounded))
-                    .foregroundStyle(Color.roomyMint)
-                    .scaleEffect(landed ? 1 : 0.3)
+                    .font(.system(size: 30, weight: .medium))
+                    .foregroundStyle(Color.roomyInk)
+                    .scaleEffect(landed ? 1 : 0.5)
                     .opacity(landed ? 1 : 0)
             }
-            .frame(width: 128, height: 128)
+            .frame(width: 84, height: 84)
             .padding(.bottom, Spacing.s)
             .accessibilityHidden(true)
 
             VStack(spacing: Spacing.s) {
-                Text("You made").font(.roomyHeadline).foregroundStyle(Color.roomyMuted)
-                SizeText(bytes: freed, font: .system(size: numberSize, weight: .bold, design: .rounded))
+                Text("You made").font(.body).foregroundStyle(Color.roomyMuted)
+                SizeText(bytes: freed, font: .system(size: numberSize, weight: .semibold, design: .serif))
                     .foregroundStyle(Color.roomyInk)
                     .lineLimit(1).minimumScaleFactor(0.5)
                 Text("of room by clearing \(count) \(count == 1 ? "item" : "items")")
@@ -300,6 +298,7 @@ struct DoneView: View {
                 .font(.subheadline).monospacedDigit()
                 .padding(.horizontal, Spacing.m).frame(minHeight: 36)
                 .background(Color.roomySurface, in: Capsule())
+                .overlay(Capsule().strokeBorder(Color.roomyLine, lineWidth: Spacing.hairline))
             }
 
             if let saving = CloudPlans.saving(usedBytes: model.result.libraryBytes + model.totalFreed, freedBytes: model.totalFreed,
@@ -320,24 +319,6 @@ struct DoneView: View {
         .padding(Spacing.l)
     }
 
-    /// Small pieces in accent shades that fly out once the ring closes.
-    private var confetti: some View {
-        let shades: [Color] = [.roomyMint, .roomyAccentFill, .roomyMint.opacity(0.5), .roomyInk.opacity(0.25)]
-        return ZStack {
-            ForEach(0..<18, id: \.self) { i in
-                let angle = Double(i) / 18 * 2 * .pi
-                let distance: Double = i.isMultiple(of: 2) ? 120 : 96
-                RoundedRectangle(cornerRadius: 1.5)
-                    .fill(shades[i % shades.count])
-                    .frame(width: i.isMultiple(of: 3) ? 6 : 8, height: i.isMultiple(of: 3) ? 6 : 3)
-                    .rotationEffect(.degrees(burst ? Double(i) * 40 : 0))
-                    .offset(x: burst ? cos(angle) * distance : 0, y: burst ? sin(angle) * distance : 0)
-                    .scaleEffect(landed ? 1 : 0.01)
-                    .opacity(burst ? 0 : 1)
-            }
-        }
-    }
-
     private func play() {
         Haptics.prepare()
         guard !reduceMotion else {
@@ -346,8 +327,7 @@ struct DoneView: View {
             return
         }
         withAnimation(.easeInOut(duration: 0.7)) { progress = 1 }
-        withAnimation(.spring(response: 0.35, dampingFraction: 0.55).delay(0.6)) { landed = true }
-        withAnimation(.easeOut(duration: 0.9).delay(0.65)) { burst = true }
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.7).delay(0.6)) { landed = true }
         // The haptic lands with the tick, not when the screen opens.
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(600))

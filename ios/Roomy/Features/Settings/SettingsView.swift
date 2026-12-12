@@ -13,6 +13,7 @@ struct SettingsView: View {
     @State private var addingSamples = false
     @State private var sampleMessage: String?
     @State private var infoPage: InfoPage?
+    @AppStorage(Appearance.storageKey) private var appearance: Appearance = .system
 
     var body: some View {
         @Bindable var model = model
@@ -46,6 +47,13 @@ struct SettingsView: View {
                         LabeledContent("Free compressions left today", value: "\(model.remaining(.compression))")
                     }
                     Button("Restore purchases") { Task { await model.store.restore() } }
+                }
+
+                Section {
+                    AppearancePicker(selection: $appearance)
+                        .listRowInsets(EdgeInsets(top: Spacing.m, leading: Spacing.m, bottom: Spacing.m, trailing: Spacing.m))
+                } header: { Text("Appearance") } footer: {
+                    Text("Automatic follows your \(Device.name)'s light and dark setting.")
                 }
 
                 Section {
@@ -127,9 +135,9 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    HStack(spacing: Spacing.s) {
-                        RoomyMark().frame(width: 22, height: 22)
-                        Text("Roomy \(Bundle.main.appVersion)").foregroundStyle(Color.roomyMuted)
+                    VStack(spacing: Spacing.xs) {
+                        RoomyWordmark(markSize: 20, font: .system(.headline, design: .serif))
+                        Text("Version \(Bundle.main.appVersion)").font(.footnote).foregroundStyle(Color.roomyMuted)
                     }
                     .frame(maxWidth: .infinity)
                     .listRowBackground(Color.clear)
@@ -138,6 +146,7 @@ struct SettingsView: View {
             .scrollContentBackground(.hidden)
             .background(Color.roomyCanvas.ignoresSafeArea())
             .listRowSeparatorTint(Color.roomyLine)
+            .tint(Color.roomyLink)
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() } } }
@@ -173,7 +182,7 @@ private func issueText(_ issue: Store.RenewalIssue) -> String {
 private struct FootnoteLabelStyle: LabelStyle {
     func makeBody(configuration: Configuration) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
-            configuration.icon.foregroundStyle(Color.roomyMint)
+            configuration.icon.foregroundStyle(Color.roomyMuted)
             configuration.title
         }
         .font(.footnote)
@@ -181,14 +190,14 @@ private struct FootnoteLabelStyle: LabelStyle {
     }
 }
 
-/// A settings row with the same accent icon tile used across the app.
+/// A settings row with the same plain icon used across the app.
 private struct SettingsRow: View {
     let icon: String
     let title: String
     var chevron = false
     var body: some View {
-        HStack(spacing: Spacing.m) {
-            IconTile(systemImage: icon, size: 30)
+        HStack(spacing: RowLink.gap) {
+            IconTile(systemImage: icon)
             Text(title).font(.body).foregroundStyle(Color.roomyInk)
                 .fixedSize(horizontal: false, vertical: true)
             if chevron {
@@ -204,5 +213,93 @@ extension Bundle {
         let v = infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
         let b = infoDictionary?["CFBundleVersion"] as? String ?? "1"
         return "\(v) (\(b))"
+    }
+}
+
+/// Three small pictures of the app, one for each appearance. Tap one to switch; the whole app cross-fades.
+private struct AppearancePicker: View {
+    @Binding var selection: Appearance
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        // Side by side normally; one above the other at the largest text sizes, so the names never squeeze.
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: Spacing.l))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: Spacing.m))
+        layout {
+            ForEach(Appearance.allCases) { option in
+                Button {
+                    guard selection != option else { return }
+                    Haptics.tick()
+                    selection = option
+                } label: {
+                    VStack(spacing: Spacing.s) {
+                        AppearanceThumb(option: option)
+                            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .strokeBorder(selection == option ? Color.roomyInk : Color.roomyLine,
+                                              lineWidth: selection == option ? 2 : 1))
+                        Text(option.title).font(.footnote.weight(.medium)).foregroundStyle(Color.roomyInk)
+                        Image(systemName: selection == option ? "checkmark.circle.fill" : "circle")
+                            .font(.body)
+                            .foregroundStyle(selection == option ? Color.roomyInk : Color.roomyTertiary)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(option.title)
+                .accessibilityAddTraits(selection == option ? [.isButton, .isSelected] : .isButton)
+            }
+        }
+    }
+}
+
+/// A tiny drawing of the home screen in fixed light or dark colours, so each choice shows what it looks like.
+private struct AppearanceThumb: View {
+    let option: Appearance
+
+    var body: some View {
+        ZStack {
+            switch option {
+            case .light: Mini(dark: false)
+            case .dark: Mini(dark: true)
+            case .system:
+                Mini(dark: false)
+                Mini(dark: true).mask {
+                    GeometryReader { geo in
+                        Path { p in
+                            p.move(to: CGPoint(x: geo.size.width, y: 0))
+                            p.addLine(to: CGPoint(x: geo.size.width, y: geo.size.height))
+                            p.addLine(to: CGPoint(x: 0, y: geo.size.height))
+                            p.closeSubpath()
+                        }
+                    }
+                }
+            }
+        }
+        .frame(height: 76)
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .accessibilityHidden(true)
+    }
+
+    private struct Mini: View {
+        let dark: Bool
+        var body: some View {
+            let canvas = Color(hex: dark ? 0x0B0B0C : 0xF6F6F3)
+            let surface = Color(hex: dark ? 0x161617 : 0xFFFFFF)
+            let ink = Color(hex: dark ? 0xF2F2EF : 0x141414)
+            VStack(alignment: .leading, spacing: 5) {
+                Capsule().fill(ink.opacity(0.85)).frame(width: 26, height: 5)
+                Capsule().fill(ink.opacity(0.3)).frame(width: 40, height: 4)
+                RoundedRectangle(cornerRadius: 4, style: .continuous).fill(surface)
+                    .overlay(alignment: .leading) {
+                        Capsule().fill(Color(hex: 0x0E9B7B)).frame(width: 18, height: 4).padding(.leading, 6)
+                    }
+                    .frame(height: 22)
+            }
+            .padding(10)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(canvas)
+        }
     }
 }
