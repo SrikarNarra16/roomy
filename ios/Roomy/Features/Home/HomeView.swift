@@ -639,6 +639,10 @@ private struct HeroSummary: View {
         }
     }
 
+    /// How soon the device has to fill up before the home screen mentions it. Later than this, it's only in
+    /// the storage view.
+    static let forecastHorizon = 180
+
     private var ring: some View {
         ZStack {
             StorageRing(free: ringReady ? freeFraction : 0, reclaimable: ringReady ? reclaimFraction : 0)
@@ -684,10 +688,10 @@ private struct HeroSummary: View {
         }
     }
 
-    /// The device's free space under a hairline. The room Roomy has made in all lives in Settings and the
-    /// storage view.
+    /// The device's free space under a hairline, and when it fills up at the photo pace of late, if that's
+    /// within six months. The room Roomy has made in all lives in Settings and the storage view.
     private var storageLine: some View {
-        VStack(spacing: Spacing.s) {
+        VStack(alignment: .leading, spacing: Spacing.xs) {
             HStack(spacing: Spacing.s) {
                 Text("\(Device.name) storage").foregroundStyle(Color.roomyMuted)
                 Spacer()
@@ -698,6 +702,11 @@ private struct HeroSummary: View {
                     .font(.caption2.weight(.semibold))
                     .foregroundStyle(Color.roomyTertiary)
                     .accessibilityHidden(true)
+            }
+            if let forecast = model.spaceForecast, forecast.kind == .fullIn, forecast.days <= Self.forecastHorizon {
+                Label("Full in \(SpaceForecast.phrase(days: forecast.days)) at your photo pace", systemImage: "hourglass")
+                    .foregroundStyle(forecast.days <= 30 ? Color.roomyDanger : Color.roomyMuted)
+                    .transition(.opacity)
             }
         }
         .font(.footnote)

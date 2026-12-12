@@ -588,6 +588,23 @@ final class AppModel {
     @ObservationIgnored private var homeMemoryKey = ""
     @ObservationIgnored private var homeMemoryCached: HomeMemory?
 
+    /// When the device fills up at the pace the photo library has grown lately. Nil until a scan is done.
+    /// Cached, and worked out again when the day, the library or the free space changes.
+    var spaceForecast: SpaceForecast.Result? {
+        guard lastScan != nil, !(isScanning && showsPartialResults), storage.total > 0 else { return nil }
+        let key = "\(Self.dayString(Date()))-\(result.orderedIds.count)-\(result.orderedIds.first ?? "")-\(storage.available / 50_000_000)-\(scanRange.hashValue)"
+        if key == forecastKey { return forecastCached }
+        let now = Date()
+        let items = result.orderedIds.compactMap { result.items[$0] }
+        let forecast = SpaceForecast.make(items, freeBytes: storage.available, now: Int64(now.timeIntervalSince1970),
+                                          coveredDays: scanRange.recentDaysCovered(now: now))
+        forecastKey = key
+        forecastCached = forecast
+        return forecast
+    }
+    @ObservationIgnored private var forecastKey = ""
+    @ObservationIgnored private var forecastCached: SpaceForecast.Result?
+
     func bytes(of ids: some Sequence<String>) -> Int64 { ids.reduce(0) { $0 + (result.items[$1]?.bytes ?? 0) } }
 
     var cloudPlans: [CloudPlan] { cloudProvider == "Google" ? CloudPlans.googleOne : CloudPlans.iCloud }

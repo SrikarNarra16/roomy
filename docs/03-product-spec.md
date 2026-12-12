@@ -64,6 +64,12 @@ with room made + Recap card.
    until shown. All are marked; "Not private" drops them for good. Hiding is free and doesn't count toward
    the free 1 GB, because it frees no room. Nothing is deleted, and a private photo never goes in the one-tap
    Forwards pile. Rules in `PrivateDocs` (Swift and Kotlin), tested in both.
+10. **Space forecast**: "Full in about 47 days at your photo pace". The pace is the size of the photos and
+   videos still in the library from the last 90 days (or the scan range, or the library's age, if shorter),
+   divided by those days, so what you cleared doesn't count. Needs 4 weeks of history and a scan range of at
+   least 4 weeks; under 1 MB a day counts as not growing. Home shows it under the storage line only when it's
+   6 months or less (red at 30 days or less); the storage view always says it in a sentence, including that
+   apps grow too. Rules in `SpaceForecast` (Swift and Kotlin), tested in both.
 
 ## Later (v1.x)
 Private vault, contacts merge, natural-language photo search, family-shared libraries, Apple Watch streak.

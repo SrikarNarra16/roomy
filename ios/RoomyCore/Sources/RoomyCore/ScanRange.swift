@@ -34,6 +34,15 @@ public enum ScanRange: Hashable, Sendable, Codable {
 
     public var isAllTime: Bool { self == .allTime }
 
+    /// How many whole days up to now the range covers without a gap, for paces like the space forecast.
+    /// Zero for a custom range that ends before today.
+    public func recentDaysCovered(now: Date = Date(), calendar: Calendar = .current) -> Int {
+        let b = bounds(now: now, calendar: calendar)
+        if let end = b.end, end < now { return 0 }
+        guard let start = b.start else { return Int.max }
+        return max(0, Int(now.timeIntervalSince(start) / 86_400))
+    }
+
     public var isCustom: Bool { if case .custom = self { true } else { false } }
 
     /// True when every day of `year` falls inside the range, so a yearly recap is complete.

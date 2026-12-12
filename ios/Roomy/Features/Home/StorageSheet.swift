@@ -426,6 +426,12 @@ private struct DeviceOverview: View {
                 figure("Free", model.storage.available)
                 figure("Total", model.storage.total)
             }
+            if let forecast = forecastText {
+                Label(forecast, systemImage: "hourglass")
+                    .font(.footnote).foregroundStyle(Color.roomyMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
             SliceLegend(slices: slices, selected: $selected) { id in detail(id) }
         }
         .padding(Spacing.m)
@@ -437,6 +443,25 @@ private struct DeviceOverview: View {
     private var freeFraction: Double {
         guard model.storage.total > 0 else { return 0 }
         return min(max(Double(model.storage.available) / Double(model.storage.total), 0), 1)
+    }
+
+    /// When the device fills up at the photo pace of late, in plain words, with what it can't see.
+    private var forecastText: String? {
+        guard let forecast = model.spaceForecast else { return nil }
+        switch forecast.kind {
+        case .fullIn:
+            let month = Format.bytes(forecast.bytesPerDay * 30)
+            let when = forecast.days >= 730
+                ? "your free space lasts \(SpaceForecast.phrase(days: forecast.days))"
+                : "your \(Device.name) is full in \(SpaceForecast.phrase(days: forecast.days))"
+            return "You've added about \(month) of photos and videos a month lately. At that pace, \(when). Apps grow too, so it may come sooner."
+        case .notGrowing:
+            return "Your photo library has barely grown lately, so it isn't what's filling your \(Device.name)."
+        case .notEnoughHistory:
+            return "Roomy needs about 4 weeks of photos to tell when your \(Device.name) fills up."
+        case .needsLongerRange:
+            return "Scan the last 3 months or more to see when your \(Device.name) fills up."
+        }
     }
 
     private var library: Int64 { min(figures.bytes, model.storage.used) }
