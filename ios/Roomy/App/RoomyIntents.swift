@@ -75,6 +75,11 @@ struct RoomyShortcuts: AppShortcutsProvider {
                               "Show my \(\.$pile) in \(.applicationName)"],
                     shortTitle: "Clean up a pile",
                     systemImageName: "square.stack")
+        AppShortcut(intent: ScanNowIntent(),
+                    phrases: ["Scan my photos with \(.applicationName)",
+                              "Find room with \(.applicationName)"],
+                    shortTitle: "Scan photos",
+                    systemImageName: "arrow.clockwise")
         AppShortcut(intent: OpenOnThisDayIntent(),
                     phrases: ["Show On this day in \(.applicationName)",
                               "Open my memories in \(.applicationName)"],

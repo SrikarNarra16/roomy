@@ -71,6 +71,8 @@ enum RoomyLink: Equatable {
     case onThisDay
     case selfies
     case pile(String)
+    /// Opens the home screen and scans again, from the widgets' Scan button.
+    case scan
 
     init?(url: URL) {
         guard url.scheme == "roomy" else { return nil }
@@ -78,6 +80,7 @@ enum RoomyLink: Equatable {
         case "home": self = .home
         case "onthisday": self = .onThisDay
         case "selfies": self = .selfies
+        case "scan": self = .scan
         case "pile":
             let slug = url.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
             guard !slug.isEmpty else { return nil }
@@ -91,6 +94,7 @@ enum RoomyLink: Equatable {
         case .home: URL(string: "roomy://home")!
         case .onThisDay: URL(string: "roomy://onthisday")!
         case .selfies: URL(string: "roomy://selfies")!
+        case .scan: URL(string: "roomy://scan")!
         case .pile(let slug): URL(string: "roomy://pile/\(slug)")!
         }
     }

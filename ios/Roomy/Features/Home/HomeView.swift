@@ -285,13 +285,14 @@ struct HomeView: View {
         showPaywall = false
         let target: [Route]
         switch link {
-        case .home: target = []
+        case .home, .scan: target = []
         case .onThisDay: target = [.deck(.onThisDay)]
         case .selfies: target = [.deck(.selfies)]
         case .pile(let slug):
             if let kind = PileKind(slug: slug) { target = [kind == .similar ? .groups : .pile(kind)] } else { target = [] }
         }
         if wide { detailPath = target } else { path = target }
+        if link == .scan { scanNow() }
     }
 
     /// The six piles as one grouped list, each with a photo from the pile so you can see what's inside.

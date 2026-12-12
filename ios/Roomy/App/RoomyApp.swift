@@ -5,6 +5,11 @@ struct RoomyApp: App {
     @State private var model = AppModel()
     @Environment(\.scenePhase) private var scenePhase
 
+    init() {
+        // Widget buttons open Roomy and hand their request to the same router as links and Siri.
+        IntentInbox.connect { LinkRouter.shared.pending = $0 }
+    }
+
     var body: some Scene {
         WindowGroup {
             RootView()
@@ -16,6 +21,7 @@ struct RoomyApp: App {
                 .onChange(of: scenePhase) { _, phase in
                     guard phase == .active else { return }
                     AppearanceController.apply(.saved, animated: false)
+                    IntentInbox.collect()
                     model.becameActive()
                 }
         }

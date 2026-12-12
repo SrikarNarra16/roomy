@@ -1,3 +1,4 @@
+import AppIntents
 import SwiftUI
 import WidgetKit
 
@@ -50,7 +51,7 @@ struct RoomWidget: Widget {
                 .containerBackground(Color.roomySurface, for: .widget)
         }
         .configurationDisplayName("Room to make")
-        .description("How much space Roomy can free, and your biggest piles.")
+        .description("How much space Roomy can free, your biggest piles, and a button to scan again.")
         .supportedFamilies([.systemSmall, .systemMedium])
     }
 }
@@ -71,7 +72,7 @@ struct RoomWidgetView: View {
                     summary(snapshot)
                 }
             } else {
-                Empty(icon: "sparkles", text: "Open Roomy to see how much room you can make")
+                Empty(icon: "sparkles", text: "Scan to see how much room you can make")
             }
         }
         .widgetURL(RoomyLink.home.url)
@@ -79,8 +80,12 @@ struct RoomWidgetView: View {
 
     private func summary(_ s: WidgetSnapshot) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text("Roomy").font(.system(.subheadline, design: .serif).weight(.semibold))
-                .foregroundStyle(Color.roomyInk)
+            HStack(alignment: .center) {
+                Text("Roomy").font(.system(.subheadline, design: .serif).weight(.semibold))
+                    .foregroundStyle(Color.roomyInk)
+                Spacer(minLength: 4)
+                ScanButton()
+            }
             Spacer(minLength: 4)
             if s.reclaimable > 0 {
                 Text("You can free up").font(.caption).foregroundStyle(Color.roomyMuted)
@@ -111,7 +116,7 @@ struct RoomWidgetView: View {
                 Spacer()
             } else {
                 ForEach(Array(top)) { pile in
-                    Link(destination: RoomyLink.pile(pile.slug).url) {
+                    Button(intent: OpenWidgetPileIntent(slug: pile.slug)) {
                         HStack(spacing: 8) {
                             Image(systemName: pile.icon)
                                 .font(.system(size: 13, weight: .regular))
@@ -125,7 +130,11 @@ struct RoomWidgetView: View {
                             }
                             Spacer(minLength: 0)
                         }
+                        .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("\(pile.title), \(pile.count), \(WidgetSnapshot.bytes(pile.bytes))")
+                    .accessibilityHint("Opens this pile in Roomy")
                 }
                 Spacer(minLength: 0)
             }
@@ -202,6 +211,22 @@ struct MemoriesWidgetView: View {
     }
 }
 
+/// A round button that opens Roomy and scans again.
+private struct ScanButton: View {
+    var body: some View {
+        Button(intent: ScanNowIntent()) {
+            Image(systemName: "arrow.clockwise")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(Color.roomyInk)
+                .frame(width: 28, height: 28)
+                .background(Color.roomySurface2, in: Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Scan now")
+        .accessibilityHint("Opens Roomy and scans your photos")
+    }
+}
+
 private struct Empty: View {
     let icon: String
     let text: String
@@ -211,6 +236,15 @@ private struct Empty: View {
                 .foregroundStyle(Color.roomyInk)
             Spacer()
             Text(text).font(.subheadline).foregroundStyle(Color.roomyInk)
+            Button(intent: ScanNowIntent()) {
+                Label("Scan", systemImage: "arrow.clockwise")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Color.roomyOnAccent)
+                    .padding(.horizontal, 12).padding(.vertical, 6)
+                    .background(Color.roomyAccentFill, in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .padding(.top, 4)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
