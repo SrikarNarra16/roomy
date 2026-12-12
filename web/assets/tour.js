@@ -218,6 +218,8 @@
      Data: a sample library on a 128 GB iPhone
      ====================================================================== */
   const TOTAL = 128 * GB, USED = 106 * GB, SCANNED = 18240;
+  // The sample owner has already freed this much with Roomy; clears in the tour add to it.
+  const FREED_BEFORE = 3.1 * GB;
   const RANGES = [['month', 'Last month', .08], ['3m', 'Last 3 months', .22], ['year', 'Last year', .55], ['all', 'All time', 1]];
   const LEGEND = [['code', 'Codes', 18], ['boarding', 'Boarding passes', 6], ['ticket', 'Tickets', 9], ['delivery', 'Deliveries', 11], ['payment', 'Payments', 8], ['receipt', 'Receipts', 7], ['other', 'Other', 2]];
   const DEFS = [
@@ -317,7 +319,7 @@
     const now = new Date();
     S = {
       f, range: rangeId, piles: DEFS.map(d => makePile(d, f)), scanned: Math.round(SCANNED * f),
-      total: S ? S.total : 0, scanning: false,
+      total: S ? S.total : FREED_BEFORE, scanning: false,
       memories: MEMORIES.map(([k, seed, ago], i) => ({ k, seed, bytes: (3.1 + i * .43) * MB, date: new Date(now.getFullYear() - ago, now.getMonth(), now.getDate()) })),
     };
   };
@@ -389,7 +391,7 @@
     ring.rc.setAttribute('stroke-dasharray', `${room.toFixed(2)} 100`);
     ring.rc.setAttribute('stroke-dashoffset', `${(-solid).toFixed(2)}`);
   };
-  const words = { kicker: $('#kicker'), headline: $('#headline'), detail: $('#detail'), free: $('#free'), pct: $('#pct') };
+  const words = { kicker: $('#kicker'), headline: $('#headline'), detail: $('#detail'), free: $('#free'), pct: $('#pct'), freed: $('#freed') };
   const readout = document.getElementById('readout'), readoutBar = document.getElementById('readout-bar');
   const setReadout = (html, f) => { if (readout) readout.innerHTML = html; readoutBar?.style.setProperty('--f', f) };
   const settleHome = (roll = false) => {
@@ -409,6 +411,10 @@
       words.headline.dataset.b = rec;
     }
     words.detail.hidden = false;
+    const was = parseFloat(words.freed.dataset.b || '0');
+    if (roll && was && S.total > was) tween(was, S.total, 800, b => { words.freed.textContent = fmt(b) });
+    else words.freed.textContent = fmt(S.total);
+    words.freed.dataset.b = S.total;
     drawRings();
     setReadout(rec < 1e6 ? 'The sample library is all tidy.' : `<b>${fmt(rec)}</b> ready to clear in the sample library`, 1);
     const range = RANGES.find(x => x[0] === S.range);
@@ -419,13 +425,39 @@
 
   // Compact title bar fades in once the large header scrolls away.
   const compact = $('.compact-bar', home);
-  homeScroll.addEventListener('scroll', () => compact.classList.toggle('on', homeScroll.scrollTop > 36), { passive: true });
+  const sbBlur = $('.sb-blur', home);
+  homeScroll.addEventListener('scroll', () => {
+    const y = homeScroll.scrollTop;
+    compact.classList.toggle('on', y > 36);
+    sbBlur.classList.toggle('on', y > 2 && y <= 36);
+  }, { passive: true });
 
   /* ---------- Scan ---------- */
   const scanbox = $('#scanbox'), storage = $('#storage'), pbar = $('#pbar'), dots = $$('#dots i'), stageEl = $('#stage'), scanPct = $('#scanpct');
   const STAGES = ['Reading your library', 'Checking photos on your iPhone', 'Finding look-alikes'];
   const DONE_AT = { screens: .34, expired: .46, videos: .56, live: .66, blurry: .82, lookalikes: 1 };
   let scanRaf = 0, scanResolve = null, started = false, io = null;
+  const scanBtns = $$('.scan-btn', home), lastScanEl = $('#last-scan');
+  let lastScan = Date.now() - 5 * 60e3;
+  const rtf = new Intl.RelativeTimeFormat('en', { numeric: 'always' });
+  const paintLastScan = (scanning = S.scanning) => {
+    const mins = Math.floor((Date.now() - lastScan) / 60e3);
+    lastScanEl.textContent = scanning ? 'Scanning now. Pull down any time to scan again.'
+      : mins < 1 ? 'Scanned just now' : `Scanned ${rtf.format(-mins, 'minute')}`;
+    for (const b of scanBtns) {
+      b.classList.toggle('busy', scanning);
+      if (b.tagName === 'BUTTON') { b.setAttribute('aria-label', scanning ? 'Scanning' : 'Scan again'); b.setAttribute('aria-disabled', String(scanning)) }
+    }
+  };
+  setInterval(() => { if (!S.scanning) paintLastScan(false) }, 30e3);
+  for (const b of scanBtns) b.addEventListener('click', () => {
+    if (S.scanning || current !== 'home') return;
+    haptic();
+    started = true;
+    io?.disconnect();
+    homeScroll.scrollTo({ top: 0, behavior: still() ? 'auto' : 'smooth' });
+    startScan(2200);
+  });
   const scanFrame = (pct, loading) => {
     const step = pct < .3 ? 0 : pct < .72 ? 1 : 2;
     pbar.style.setProperty('--f', pct.toFixed(3));
@@ -444,6 +476,8 @@
     storage.hidden = false;
     for (const p of S.piles) setTile(p, !still());
     settleHome(!still());
+    lastScan = Date.now();
+    paintLastScan(false);
     scanResolve?.();
   };
   const scanLook = () => {
@@ -459,6 +493,7 @@
     ring.u.setAttribute('stroke-dasharray', `${(USED / TOTAL * 100).toFixed(2)} 100`);
     ring.rc.setAttribute('stroke-dasharray', '0 100');
     scanFrame(0, loading);
+    paintLastScan(true);
     return loading;
   };
   const startScan = (dur = 3600) => new Promise(res => {

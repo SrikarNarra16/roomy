@@ -96,6 +96,11 @@ Each page carries its own copy of the header, footer and the inline SVG icon
 sprite, so a page works on its own with no build. If you change one of these,
 change it on all five pages.
 
+The logo is the app's mark (docs/brand/roomy-mark.svg): the storage ring with the
+slice Roomy frees lifted out. The header and footer draw it inline so the slice can
+lift once on load. `assets/icon.svg` and `icon-180.png` are the app icon, and the
+sprite also keeps the Classic icon (`i-logo-classic`) for the "Two app icons" item.
+
 ## Hosting
 
 The app already links to `https://srikarnarra16.github.io/roomy/privacy.html`

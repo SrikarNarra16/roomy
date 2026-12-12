@@ -143,7 +143,16 @@ p { margin: 0 0 1em; text-wrap: pretty }
 .top.scrolled { background: var(--bar); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); box-shadow: 0 .5px 0 var(--line) }
 .top .wrap { display: flex; align-items: center; gap: 24px; height: 64px }
 .brand { display: inline-flex; align-items: center; gap: 9px; font: 600 21px/1 var(--serif); letter-spacing: -.01em; color: var(--ink); text-decoration: none }
-.brand .logo { width: 30px; height: 30px; border-radius: 8px }
+.brand .mark { width: 24px; height: 24px; color: var(--ink) }
+/* The mark: the storage ring with the slice Roomy frees lifted out. The slice lifts once on load. */
+.mark { fill: none; stroke-width: 17; stroke-linecap: round; overflow: visible }
+.mark .ring { stroke: currentColor }
+.mark .slice { stroke: var(--mint); transform: translate(4.46px, -4.01px) }
+@media (prefers-reduced-motion: no-preference) {
+  .mark .slice { animation: mark-lift .8s var(--spring) .35s backwards }
+  @keyframes mark-lift { from { transform: none } }
+}
+@media (prefers-reduced-motion: reduce) { .scan-btn.busy svg { animation: none; opacity: .45 } }
 .nav { display: flex; gap: 4px; margin-inline: auto }
 .nav a { color: var(--muted); text-decoration: none; font-size: 14px; font-weight: 450; padding: 8px 12px; transition: color .2s }
 .nav a:hover { color: var(--ink) }
@@ -322,8 +331,16 @@ p { margin: 0 0 1em; text-wrap: pretty }
 .home-head .mark { width: 22px; height: 22px; color: var(--ink) }
 .wm { font: 600 22px/28px var(--serif); letter-spacing: -.01em }
 .home-head .sp { flex: 1 }
-.streak { display: inline-flex; align-items: center; gap: 4px; padding: 0 6px; color: var(--muted); font: 500 15px/1 var(--text); font-variant-numeric: tabular-nums }
-.streak svg { width: 15px; height: 15px }
+.home-head .scan-btn { margin-right: 4px }
+.scan-btn svg { transform-origin: 50% 50%; transition: opacity .3s }
+.scan-btn.busy { pointer-events: none }
+.scan-btn.busy svg { animation: scan-turn 1.1s linear infinite }
+@keyframes scan-turn { to { transform: rotate(360deg) } }
+.last-scan { margin: -6px 4px 0 }
+.sb-blur { position: absolute; z-index: 29; left: 0; right: 0; top: 0; height: 54px; pointer-events: none;
+  background: var(--bar); -webkit-backdrop-filter: saturate(180%) blur(24px); backdrop-filter: saturate(180%) blur(24px);
+  opacity: 0; transition: opacity .25s var(--snappy) }
+.sb-blur.on { opacity: 1 }
 .compact-bar {
   position: absolute; z-index: 30; left: 0; right: 0; top: 0; height: 98px; padding: 54px 16px 0;
   display: flex; align-items: center; justify-content: center;
@@ -333,7 +350,8 @@ p { margin: 0 0 1em; text-wrap: pretty }
 }
 .compact-bar .wm { font-size: 17px; line-height: 22px }
 .compact-bar.on { opacity: 1; transform: none; pointer-events: auto }
-.compact-bar .i-circle { position: absolute; right: 16px; top: 60px; width: 32px; height: 32px }
+.compact-bar .cb-btns { position: absolute; right: 16px; top: 60px; display: flex; gap: 10px }
+.compact-bar .i-circle { width: 32px; height: 32px }
 
 /* Summary: one big number, the storage ring beside it, no card */
 .hero-sum { padding: 12px 0 4px }
@@ -354,7 +372,9 @@ p { margin: 0 0 1em; text-wrap: pretty }
 @keyframes spin { to { transform: rotate(360deg) } }
 .ring .mid { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; font: 400 11px/13px var(--text) }
 .ring .pct { font: 600 13px/16px var(--text); font-variant-numeric: tabular-nums }
-.storage { display: flex; justify-content: space-between; margin-top: 16px; padding-top: 12px; border-top: .5px solid var(--line) }
+.storage { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; padding-top: 12px; border-top: .5px solid var(--line) }
+.st-row { display: flex; justify-content: space-between; gap: 8px; font-variant-numeric: tabular-nums }
+.freed { font-weight: 600; color: var(--accent) }
 .storage[hidden] { display: none }
 .scanbox { margin-top: 16px; display: grid; gap: 8px }
 .scanbox[hidden] { display: none }
@@ -667,6 +687,13 @@ p { margin: 0 0 1em; text-wrap: pretty }
 .selfie-fan span { position: absolute; left: 50%; top: 50%; width: 120px; height: 160px; margin: -80px 0 0 -60px; border-radius: 18px; overflow: hidden; box-shadow: var(--shadow) }
 .pvcap { margin: 16px 0 0; font-size: 13px; color: var(--muted); text-align: center }
 .pvbox { display: grid; justify-items: center; gap: 0 }
+/* Drawn sample photos fill whatever holds them. */
+.selfie-fan span > svg, .pinrow .p > svg, .ipad .g span > svg { display: block; width: 100%; height: 100% }
+.iconpick { display: flex; gap: 36px }
+.iconpick > div { display: grid; justify-items: center; gap: 10px; font-size: 14px; color: var(--ink) }
+.iconpick .ai { width: 92px; height: 92px; border-radius: 21px; box-shadow: var(--shadow) }
+.iconpick .pick { width: 22px; height: 22px; color: var(--ink); --on-check: var(--canvas) }
+.iconpick i.pick { border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--line) }
 
 /* ---------- Pricing (mirrors the app's paywall) ---------- */
 .pricing-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(32px, 6vw, 88px); align-items: center }
@@ -730,7 +757,7 @@ p { margin: 0 0 1em; text-wrap: pretty }
 footer { border-top: .5px solid var(--line); padding-block: 40px 48px; font-size: 14px; color: var(--muted) }
 .foot-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 20px; margin-bottom: 22px }
 .foot-top .brand { font-size: 18px }
-.foot-top .brand .logo { width: 26px; height: 26px; border-radius: 7px }
+.foot-top .brand .mark { width: 21px; height: 21px }
 .foot-links { display: flex; flex-wrap: wrap; gap: 6px 22px }
 .foot-links a { color: var(--ink); text-decoration: none; font-weight: 500 }
 .foot-links a:hover { text-decoration: underline }

@@ -128,6 +128,8 @@
     const monthsShort = Array.from({ length: 12 }, (_, m) => new Date(yr, m, 1).toLocaleDateString('en-GB', { month: 'short' }));
     const monthCounts = [312, 248, 406, 289, 377, 521, 644, 498, 356, 402, 287, 472];
     const features = [
+      { k: 'intro', n: 'A gentle first run', d: 'The first time you open Roomy, you practise the swipe on three drawn photos before it asks to see your library.', v: () =>
+        `<div class="pvbox"><div class="selfie-fan practice">${['beach', 'flowers', 'sunset'].map((k, i) => `<span style="transform:translateX(${(i - 1) * 64}px) rotate(${(i - 1) * 8}deg);z-index:${i === 1 ? 2 : 1}">${scene(k, 4 + i * 5)}</span>`).join('')}</div><p class="pvcap">Left clears, right keeps. Nothing touches your photos.</p></div>` },
       { k: 'time', n: 'Time Machine', d: 'Swipe through any month or year, not only today.', v: () =>
         `<div class="pvbox"><div class="months">${monthsShort.map((m, i) => `<span class="${i === 6 ? 'on' : ''}">${m}<small>${monthCounts[i]}</small></span>`).join('')}</div><p class="pvcap">Pick a month and swipe through it.</p></div>` },
       { k: 'wrapped', n: 'Your year, wrapped', d: 'A short recap of your year in photos, ready to look back on or share.', v: () =>
@@ -140,6 +142,8 @@
         `<div class="pvbox"><div class="pinrow">${['sunset:5', 'portrait:3', 'flowers:8'].map((x, i) => { const [k, s] = x.split(':'); return `<span class="p">${scene(k, +s)}${i === 1 ? `<span class="badge best">${icon('pin')}Kept</span>` : ''}</span>` }).join('')}</div><p class="pvcap">Favourites and hidden photos are never suggested either.</p></div>` },
       { k: 'widgets', n: 'Widgets', d: 'See the room you can make, your streak and On this day on your Home Screen.', v: () =>
         `<div class="wstack"><div class="wdg med"><div class="left">${icon('door', 'ic')}<span class="cap">You can make</span><span class="big">6.3 GB</span><span class="cap">of room</span><span class="sk">${icon('flamef')}12 day streak</span></div><div class="piles">${[['similar', 'Look-alikes', '214 · 1.6 GB'], ['video', 'Big videos', '23 · save 3.0 GB'], ['phone', 'Screenshots', '486 · 702 MB']].map(([i, t, s]) => `<div class="pr"><span class="q">${icon(i)}</span><span><b>${t}</b><span>${s}</span></span></div>`).join('')}</div></div></div>` },
+      { k: 'icons', n: 'Two app icons', d: 'Pick the new icon or the Classic one in Settings.', v: () =>
+        `<div class="iconpick">${[['logo', 'Roomy', true], ['logo-classic', 'Classic', false]].map(([id, name, on]) => `<div class="${on ? 'on' : ''}">${icon(id, 'ai')}<span>${name}</span>${on ? icon('checkc', 'pick') : '<i class="pick"></i>'}</div>`).join('')}</div>` },
       { k: 'siri', n: 'Siri and Shortcuts', d: 'Ask Siri, or add a Roomy step to your own shortcuts.', v: () =>
         `<div class="siri"><div class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><span class="bub">Clean my screenshots in Roomy</span><span class="bub alt">Roomy found 61 old screenshots. Opening them now.</span></div>` },
       { k: 'cloud', n: 'iCloud plan check', d: 'After a clean-up, Roomy tells you when your photos fit a smaller iCloud plan.', v: () =>
@@ -159,9 +163,9 @@
     const fill = f => {
       if (filled.has(f.k)) return;
       filled.add(f.k);
-      const html = f.v();
-      $(`.pv[data-k="${f.k}"]`, preview).innerHTML = html;
-      $(`#fp-${f.k} > div`).innerHTML = html;
+      // Build each copy separately so the drawn photos' gradient ids stay unique on the page.
+      $(`.pv[data-k="${f.k}"]`, preview).innerHTML = f.v();
+      $(`#fp-${f.k} > div`).innerHTML = f.v();
     };
     let current = null;
     const open = (k, toggle) => {
