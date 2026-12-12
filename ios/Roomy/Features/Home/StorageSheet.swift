@@ -209,9 +209,11 @@ struct LibraryFigures {
 /// dark value, picked to stay apart from each other and readable on both card colours.
 enum StoragePalette {
     static let photos = Color(light: 0x2F6FDB, dark: 0x6EA8FF)
-    static let canFree = Color.roomyMint
+    /// Pale mint beside the free part, so the room Roomy can make reads as "nearly free".
+    static let canFree = Color.roomyMintPale
     static let other = Color(light: 0xD98A1C, dark: 0xF2B35C)
-    static let free = Color(light: 0xD5D5D0, dark: 0x3A3A3E)
+    /// Free space is mint, like the home screen's ring.
+    static let free = Color.roomyMint
     static let videos = Color(light: 0x7A5AE0, dark: 0xA98BFF)
     static let live = Color(light: 0xD94F7A, dark: 0xFF8AB0)
     static let screenshots = Color(light: 0x1593B8, dark: 0x5CC8F0)
@@ -432,9 +434,9 @@ private struct DeviceOverview: View {
             .strokeBorder(Color.roomyLine, lineWidth: Spacing.hairline))
     }
 
-    private var usedFraction: Double {
+    private var freeFraction: Double {
         guard model.storage.total > 0 else { return 0 }
-        return min(max(Double(model.storage.used) / Double(model.storage.total), 0), 1)
+        return min(max(Double(model.storage.available) / Double(model.storage.total), 0), 1)
     }
 
     private var library: Int64 { min(figures.bytes, model.storage.used) }
@@ -444,9 +446,10 @@ private struct DeviceOverview: View {
     private var slices: [RingSlice] {
         [
             RingSlice(id: "photos", title: "Photos to keep", bytes: library - canFree, color: StoragePalette.photos),
-            RingSlice(id: "free-up", title: "Roomy can free", bytes: canFree, color: StoragePalette.canFree),
             RingSlice(id: "other", title: model.scanRange.isAllTime ? "Apps and system" : "Everything else",
                       bytes: max(model.storage.used - library, 0), color: StoragePalette.other),
+            // Next to Free, so what Roomy can clear sits beside the room it becomes.
+            RingSlice(id: "free-up", title: "Roomy can free", bytes: canFree, color: StoragePalette.canFree),
             RingSlice(id: "free", title: "Free", bytes: model.storage.available, color: StoragePalette.free),
         ].filter { $0.bytes > 0 }
     }
@@ -455,7 +458,9 @@ private struct DeviceOverview: View {
         if let slice = slices.first(where: { $0.id == selected }) {
             let total = Double(slices.reduce(0) { $0 + $1.bytes })
             VStack(spacing: 2) {
-                Text(slice.title).font(.footnote.weight(.medium)).foregroundStyle(slice.color)
+                Text(slice.title).font(.footnote.weight(.medium))
+                    // The two mints are too light to read as small text, so they use the text mint.
+                    .foregroundStyle(slice.id == "free" || slice.id == "free-up" ? Color.roomyLink : slice.color)
                     .lineLimit(1).minimumScaleFactor(0.7)
                 SizeText(bytes: slice.bytes, font: .system(size: 28, weight: .semibold).monospacedDigit())
                     .foregroundStyle(Color.roomyInk)
@@ -466,14 +471,14 @@ private struct DeviceOverview: View {
             .id(slice.id)
         } else {
             VStack(spacing: 2) {
-                CountUpText(value: revealed ? usedFraction * 100 : 0) { "\(Int($0.rounded()))%" }
+                CountUpText(value: revealed ? freeFraction * 100 : 0) { "\(Int($0.rounded()))%" }
                     .font(.system(size: 36, weight: .semibold).monospacedDigit())
-                    .foregroundStyle(Color.roomyInk)
-                Text("used").font(.footnote).foregroundStyle(Color.roomyMuted)
+                    .foregroundStyle(Color.roomyLink)
+                Text("free").font(.footnote).foregroundStyle(Color.roomyMuted)
             }
             .transition(.opacity.combined(with: .scale(scale: 0.92)))
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(Int((usedFraction * 100).rounded())) percent of your \(Device.name) storage is used")
+            .accessibilityLabel("\(Int((freeFraction * 100).rounded())) percent of your \(Device.name) storage is free")
         }
     }
 

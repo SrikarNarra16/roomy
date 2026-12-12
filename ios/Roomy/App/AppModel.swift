@@ -523,6 +523,19 @@ final class AppModel {
     @ObservationIgnored private var onThisDayKey = ""
     @ObservationIgnored private var onThisDayCached: [String] = []
 
+    /// The home screen's memories card: today in past years, or the nearest thing to it. Cached like
+    /// `onThisDayIds`, and worked out again when the day or the library changes.
+    var homeMemory: HomeMemory? {
+        let key = "\(Self.dayString(Date()))-\(result.orderedIds.count)-\(result.orderedIds.first ?? "")-\(result.orderedIds.last ?? "")"
+        if key == homeMemoryKey { return homeMemoryCached }
+        let memory = HomeMemory.pick(in: result)
+        homeMemoryKey = key
+        homeMemoryCached = memory
+        return memory
+    }
+    @ObservationIgnored private var homeMemoryKey = ""
+    @ObservationIgnored private var homeMemoryCached: HomeMemory?
+
     func bytes(of ids: some Sequence<String>) -> Int64 { ids.reduce(0) { $0 + (result.items[$1]?.bytes ?? 0) } }
 
     var cloudPlans: [CloudPlan] { cloudProvider == "Google" ? CloudPlans.googleOne : CloudPlans.iCloud }

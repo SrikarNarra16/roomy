@@ -3,6 +3,8 @@ import RoomyCore
 
 enum DeckSource: Hashable {
     case onThisDay
+    /// A few days either side of today's date, in past years.
+    case thisWeek
     case month(year: Int, month: Int)
     case year(Int)
     case selfies
@@ -10,6 +12,7 @@ enum DeckSource: Hashable {
     var title: String {
         switch self {
         case .onThisDay: "On this day"
+        case .thisWeek: "This week in past years"
         case .month(let y, let m):
             DateFormatter().monthSymbols[m - 1] + " " + String(y)
         case .year(let y): String(y)
@@ -18,19 +21,83 @@ enum DeckSource: Hashable {
     }
 
     /// Items for this deck, oldest first so it reads like a story.
-    func ids(in result: ScanResult, calendar: Calendar = .current) -> [String] {
-        let today = calendar.dateComponents([.month, .day, .year], from: Date())
+    func ids(in result: ScanResult, now: Date = Date(), calendar: Calendar = .current) -> [String] {
+        let today = calendar.dateComponents([.month, .day, .year], from: now)
         let picked = result.orderedIds.filter { id in
             guard let m = result.items[id], !m.isProtected else { return false }
-            let c = calendar.dateComponents([.year, .month, .day], from: Date(timeIntervalSince1970: TimeInterval(m.createdAt)))
+            let date = Date(timeIntervalSince1970: TimeInterval(m.createdAt))
+            let c = calendar.dateComponents([.year, .month, .day], from: date)
             switch self {
             case .onThisDay: return c.month == today.month && c.day == today.day && c.year != today.year
+            case .thisWeek: return Self.isNearToday(date, now: now, calendar: calendar)
             case .month(let y, let mo): return c.year == y && c.month == mo
             case .year(let y): return c.year == y
             case .selfies: return result.selfieIds.contains(id)
             }
         }
         return picked.reversed()
+    }
+
+    /// True for a photo taken within `days` of today's date in an earlier year, including across New Year
+    /// (30 December is near 2 January). Photos from the last 300 days never count, so this is always a memory.
+    static func isNearToday(_ date: Date, now: Date, calendar: Calendar, days: Int = 3) -> Bool {
+        guard let cutoff = calendar.date(byAdding: .day, value: -300, to: now), date < cutoff else { return false }
+        let today = calendar.dateComponents([.month, .day], from: now)
+        let day = calendar.startOfDay(for: date)
+        let year = calendar.component(.year, from: date)
+        for y in [year - 1, year, year + 1] {
+            guard let anniversary = calendar.date(from: DateComponents(year: y, month: today.month, day: today.day)),
+                  let gap = calendar.dateComponents([.day], from: day, to: anniversary).day else { continue }
+            if abs(gap) <= days { return true }
+        }
+        return false
+    }
+}
+
+/// What the home screen's memories card shows. Today's date in past years comes first. On a day with none,
+/// it falls back to the nearest thing, so the card is rarely empty: this week in past years, then this month
+/// in the most recent past year that has photos from it, then the most recent earlier month with photos.
+/// Nil when every photo is from this month, which leaves nothing to look back on yet.
+struct HomeMemory: Equatable {
+    let source: DeckSource
+    /// The small line over the count, like "On this day" or "A year ago this month".
+    let kicker: String
+    let ids: [String]
+
+    var title: String { ids.count == 1 ? "1 memory" : "\(ids.count.formatted()) memories" }
+
+    static func pick(in result: ScanResult, now: Date = Date(), calendar: Calendar = .current) -> HomeMemory? {
+        for source in [DeckSource.onThisDay, .thisWeek] {
+            let ids = source.ids(in: result, now: now, calendar: calendar)
+            if !ids.isEmpty { return HomeMemory(source: source, kicker: source.title, ids: ids) }
+        }
+
+        // Months that have photos, as year * 12 + month so they sort in time.
+        let today = calendar.dateComponents([.year, .month], from: now)
+        guard let thisYear = today.year, let thisMonth = today.month else { return nil }
+        var months = Set<Int>()
+        for m in result.items.values where !m.isProtected {
+            let c = calendar.dateComponents([.year, .month], from: Date(timeIntervalSince1970: TimeInterval(m.createdAt)))
+            if let y = c.year, let mo = c.month { months.insert(y * 12 + mo) }
+        }
+        let current = thisYear * 12 + thisMonth
+
+        func memory(_ key: Int, kicker: (Int, Int) -> String) -> HomeMemory? {
+            let y = (key - 1) / 12, mo = (key - 1) % 12 + 1
+            let source = DeckSource.month(year: y, month: mo)
+            let ids = source.ids(in: result, now: now, calendar: calendar)
+            return ids.isEmpty ? nil : HomeMemory(source: source, kicker: kicker(y, mo), ids: ids)
+        }
+
+        if let key = months.filter({ $0 < current && ($0 - 1) % 12 + 1 == thisMonth }).max(),
+           let found = memory(key, kicker: { y, _ in y == thisYear - 1 ? "A year ago this month" : "This month in \(y)" }) {
+            return found
+        }
+        if let key = months.filter({ $0 < current }).max(),
+           let found = memory(key, kicker: { y, mo in DeckSource.month(year: y, month: mo).title }) {
+            return found
+        }
+        return nil
     }
 }
 

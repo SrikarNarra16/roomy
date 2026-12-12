@@ -7,8 +7,10 @@ with room made + Recap card.
 
 ## v1 features
 1. **Onboarding**: 3 screens, photo permission (full or limited handled gracefully), first scan with live progress.
-2. **Home**: storage ring (device used/free, photo library size, reclaimable), smart piles with counts and sizes,
-   daily deck, streak.
+2. **Home**: storage ring showing free space ("26% free": free in mint, what Roomy can free in pale mint beside
+   it, used in a neutral grey), photo library size, reclaimable; a memories card under the storage rows (today
+   in past years, else this week in past years, else this month in an earlier year, else the latest earlier
+   month); smart piles with counts and sizes, daily deck, streak.
 3. **Smart piles** (on-device):
    - Similar & duplicates (feature-print clustering) with best-shot auto-pick (aesthetics + sharpness + faces open).
    - Blurry & accidental (low sharpness, pocket shots, very dark).

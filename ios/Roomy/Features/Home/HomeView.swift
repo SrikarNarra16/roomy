@@ -74,6 +74,8 @@ struct HomeView: View {
     /// A short note under the header when a scan the person asked for ends: "Up to date" or what it found.
     @State private var scanNote: String?
     @Namespace private var zoom
+    /// The deck the memories card opened, so only that one zooms out of the card.
+    @State private var zoomedDeck: DeckSource?
 
     private var collapsed: Bool { scrollY < -36 }
     /// Content has moved up under the clock and battery, so they need the frosted band behind them.
@@ -175,8 +177,9 @@ struct HomeView: View {
         switch route {
         case .groups: GroupReviewView().zoomDestination(PileKind.similar, in: zoom, enabled: !wide)
         case .pile(let kind): PileReviewView(kind: kind).zoomDestination(kind, in: zoom, enabled: !wide)
-        case .deck(.onThisDay): DeckView(source: .onThisDay).zoomDestination("memories", in: zoom, enabled: !wide)
-        case .deck(let source): DeckView(source: source)
+        case .deck(let source):
+            // Zooms out of the memories card when that's where it was opened from.
+            DeckView(source: source).zoomDestination("memories", in: zoom, enabled: !wide && source == zoomedDeck)
         case .months: MonthPickerView { push(.deck($0)) }
         case .wrapped: WrappedView()
         }
@@ -204,10 +207,14 @@ struct HomeView: View {
                     HeroSummary(scanned: scannedLine) { showStorage = true }
                         .staggered(1, visible: $appeared)
 
-                    if !model.onThisDayIds.isEmpty {
-                        MemoriesCard(ids: model.onThisDayIds) { show(.deck(.onThisDay)) }
-                            .zoomSource("memories", in: zoom)
-                            .staggered(2, visible: $appeared)
+                    if let memory = model.homeMemory {
+                        MemoriesCard(memory: memory) {
+                            zoomedDeck = memory.source
+                            show(.deck(memory.source))
+                        }
+                        .zoomSource("memories", in: zoom)
+                        .transition(.opacity.combined(with: .scale(scale: 0.97, anchor: .top)))
+                        .staggered(2, visible: $appeared)
                     }
 
                     SectionHeader(title: "Clean up", actionTitle: model.scanRange.title()) { showRange = true }
@@ -219,7 +226,7 @@ struct HomeView: View {
                     SectionHeader(title: "Look back").staggered(5, visible: $appeared)
                     Card(padding: 0) {
                         VStack(spacing: 0) {
-                            if model.onThisDayIds.isEmpty {
+                            if model.homeMemory == nil {
                                 RowLink(systemImage: "calendar", title: "On this day",
                                         subtitle: model.scanRange.reachesPastYears()
                                             ? "No photos from today in past years"
@@ -251,6 +258,7 @@ struct HomeView: View {
                 }
                 .padding(.horizontal, Spacing.m)
                 .padding(.bottom, Spacing.xl)
+                .animation(.roomyEntrance, value: model.homeMemory?.source)
             }
             .scrollIndicators(.hidden)
             .coordinateSpace(.named("home"))
@@ -562,17 +570,19 @@ private struct HeroSummary: View {
 
     private var ring: some View {
         ZStack {
-            StorageRing(used: ringReady ? usedFraction : 0, reclaimable: ringReady ? reclaimFraction : 0)
+            StorageRing(free: ringReady ? freeFraction : 0, reclaimable: ringReady ? reclaimFraction : 0)
             if model.isScanning {
                 ScanSweep().transition(.opacity)
             }
             VStack(spacing: 0) {
-                let percent = ringReady ? Int((usedFraction * 100).rounded()) : 0
+                // What's free, not what's used, so the number grows as they clean.
+                let percent = ringReady ? Int((freeFraction * 100).rounded()) : 0
                 Text("\(percent)%")
                     .font(.footnote.weight(.semibold)).monospacedDigit()
-                    .foregroundStyle(Color.roomyInk)
+                    .foregroundStyle(Color.roomyLink)
                     .contentTransition(.numericText(value: Double(percent)))
-                Text("full").font(.caption2).foregroundStyle(Color.roomyMuted)
+                    .animation(.roomySpring, value: percent)
+                Text("free").font(.caption2).foregroundStyle(Color.roomyMuted)
             }
         }
         .frame(width: ringSize, height: ringSize)
@@ -688,14 +698,14 @@ private struct HeroSummary: View {
         }
     }
 
-    private var usedFraction: Double {
+    private var freeFraction: Double {
         guard model.storage.total > 0 else { return 0 }
-        return min(max(Double(model.storage.used) / Double(model.storage.total), 0), 1)
+        return min(max(Double(model.storage.available) / Double(model.storage.total), 0), 1)
     }
 
     private var reclaimFraction: Double {
         guard model.storage.total > 0 else { return 0 }
-        return min(Double(model.reclaimable) / Double(model.storage.total), usedFraction)
+        return min(Double(model.reclaimable) / Double(model.storage.total), 1 - freeFraction)
     }
 
     private var stageText: String {
@@ -710,26 +720,31 @@ private struct HeroSummary: View {
 
 // MARK: - On this day
 
-/// Today's memory, shown as the photo itself with a few words set over it.
+/// A memory from past years, shown as the photo itself with a few words set over it. It sits under the
+/// storage summary, like the website's mockup, and opens the swipe deck for those photos.
 private struct MemoriesCard: View {
-    let ids: [String]
+    let memory: HomeMemory
     let action: () -> Void
+    @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
         Button(action: action) {
             ZStack(alignment: .bottomLeading) {
-                Color.clear
-                    .aspectRatio(typeSize.isAccessibilitySize ? 1 : 16.0 / 10.0, contentMode: .fit)
-                    .overlay { if let id = ids.last { AssetImage(id: id) } }
+                Color.roomySurface2
+                    .aspectRatio(aspect, contentMode: .fit)
+                    .overlay { if let id = cover { AssetImage(id: id).id(id).transition(.opacity) } }
                     .clipped()
-                // A soft shade at the bottom so the words read on any photo.
+                // A soft shade at the bottom so the words read on any photo, light or dark.
                 LinearGradient(stops: [.init(color: .black.opacity(0), location: 0.35),
                                        .init(color: .black.opacity(0.62), location: 1)],
                                startPoint: .top, endPoint: .bottom)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("On this day").font(.footnote.weight(.medium)).foregroundStyle(.white.opacity(0.85))
-                    Text(title).font(.roomyEditorialTitle).foregroundStyle(.white)
+                    Text(memory.kicker).font(.footnote.weight(.medium)).foregroundStyle(.white.opacity(0.85))
+                        .contentTransition(.opacity)
+                    Text(memory.title).font(.roomyEditorialTitle).foregroundStyle(.white)
+                        .contentTransition(.numericText(value: Double(memory.ids.count)))
                     Text("Swipe left to clear, right to keep")
                         .font(.footnote).foregroundStyle(.white.opacity(0.85))
                         .fixedSize(horizontal: false, vertical: true)
@@ -738,16 +753,26 @@ private struct MemoriesCard: View {
             }
             .clipShape(RoundedRectangle(cornerRadius: Spacing.corner, style: .continuous))
             .contentShape(RoundedRectangle(cornerRadius: Spacing.corner, style: .continuous))
+            .animation(.roomySpring, value: memory.ids.count)
+            .animation(.easeOut(duration: 0.35), value: cover)
         }
         .buttonStyle(PressableStyle(scale: 0.985))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("On this day, \(title)")
-        .accessibilityHint("Swipe through photos from today's date in past years")
+        .accessibilityLabel("\(memory.kicker), \(memory.title)")
+        .accessibilityHint("Swipe through these photos. Left to clear, right to keep.")
         .accessibilityAddTraits(.isButton)
     }
 
-    private var title: String {
-        ids.count == 1 ? "1 memory" : "\(ids.count) memories"
+    /// Wide on a phone, shorter on a roomy iPad column so it doesn't push the piles off screen.
+    private var aspect: CGFloat {
+        if typeSize.isAccessibilitySize { return 1 }
+        return sizeClass == .regular ? 2.2 : 16.0 / 10.0
+    }
+
+    /// The newest photo that isn't a screenshot, since a face or a place reads better than a receipt.
+    /// A screenshot only if there's nothing else.
+    private var cover: String? {
+        memory.ids.last { model.result.items[$0]?.isScreenshot == false } ?? memory.ids.last
     }
 }
 

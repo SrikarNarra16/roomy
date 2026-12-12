@@ -273,37 +273,43 @@ struct AllClearLabel: View {
 
 // MARK: - Storage ring
 
-/// How full the device is. The used part is ink; the slice Roomy can free is mint, at the end of the used part.
+/// How much room the device has. Free space is mint and grows clockwise from the top; right after it, the
+/// space Roomy can free is pale mint, so clearing it turns pale into full mint. The rest, used, is a quiet
+/// neutral track.
 struct StorageRing: View {
-    /// 0...1 of device storage used.
-    var used: Double
+    /// 0...1 of device storage that's free.
+    var free: Double
     /// 0...1 of device storage Roomy can free.
     var reclaimable: Double
     var lineWidth: CGFloat = 7
 
     var body: some View {
+        let free = min(max(free, 0), 1)
+        let canFree = min(max(reclaimable, 0), 1 - free)
         ZStack {
-            Circle().stroke(Color.roomySurface2, lineWidth: lineWidth)
-            Circle()
-                .trim(from: 0, to: max(used - reclaimable, 0))
-                .stroke(Color.roomyInk, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-            if reclaimable > 0.002 {
+            Circle().stroke(Color.roomyRingUsed, lineWidth: lineWidth)
+            if canFree > 0.002 {
                 Circle()
-                    .trim(from: max(used - reclaimable, 0), to: used)
+                    .trim(from: free, to: free + canFree)
+                    .stroke(Color.roomyMintPale, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+            }
+            if free > 0.002 {
+                Circle()
+                    .trim(from: 0, to: free)
                     .stroke(Color.roomyMint, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
                     .rotationEffect(.degrees(-90))
             }
         }
-        .animation(.roomySpring, value: used)
-        .animation(.roomySpring, value: reclaimable)
+        .animation(.roomySpring, value: free)
+        .animation(.roomySpring, value: canFree)
         .accessibilityElement()
-        .accessibilityLabel("Storage \(Int((used * 100).rounded())) percent used")
+        .accessibilityLabel("Storage, \(Int((free * 100).rounded())) percent free")
     }
 }
 
 /// Roomy's mark: the storage ring from the home screen, with the slice Roomy frees lifted out of it.
-/// The ring is ink and the slice is mint, the same two colours the home screen's ring uses.
+/// The ring is ink and the slice is mint.
 /// Pass one `color` to draw it in a single colour, as on the Wrapped cards.
 /// Geometry (in a unit square): stroke 0.17, slice lifted 0.06 outward, slice from -72° to -12°,
 /// ring from 14° to 262°. docs/brand/roomy-mark.svg has the same shape for the website.

@@ -6,8 +6,10 @@ import SwiftUI
 //
 // - Neutrals do almost all the work: canvas, surface, a second fill, a hairline, and three text levels.
 // - Buttons are ink (near black in light, near white in dark), like a printed label.
-// - Mint (`roomyMint`) marks room and progress only: the slice of storage Roomy can free, scan progress,
-//   ticks and selection. `roomyLink` is the same mint, deep enough to read as text.
+// - Mint (`roomyMint`) marks room and progress only: free space on the storage rings, scan progress,
+//   ticks and selection. `roomyMintPale` is the space Roomy can free, next to the free part, so cleaning
+//   turns pale mint into mint. `roomyLink` is the same mint, deep enough to read as text.
+// - `roomyRingUsed` is the neutral used part of the home storage ring.
 // - Danger (`roomyDanger`) only on the final Delete.
 //
 // Every colour has a light and a dark value. It follows the system, or the Appearance choice in Settings.
@@ -38,6 +40,10 @@ extension Color {
     static let roomyAccentFill = Color(light: 0x0A7F64, dark: 0x4FD6AE)
     static let roomyOnAccent = Color(light: 0xFFFFFF, dark: 0x06251D)
     static let roomyAccentSoft = Color(light: 0xE3F2EC, dark: 0x14302A)
+    /// The space Roomy can free, on the storage rings: a lighter mint beside the free part.
+    static let roomyMintPale = Color(light: 0x9FDCCA, dark: 0x2B6F5D)
+    /// The used part of the home storage ring: a quiet neutral, so the free part in mint stands out.
+    static let roomyRingUsed = Color(light: 0xDCDCD7, dark: 0x3A3A3E)
 
     // Destructive
     static let roomyDanger = Color(light: 0xD93A3F, dark: 0xD93A3F)
