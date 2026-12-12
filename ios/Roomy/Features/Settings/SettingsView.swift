@@ -57,6 +57,11 @@ struct SettingsView: View {
                 }
 
                 Section {
+                    AppIconPicker()
+                        .listRowInsets(EdgeInsets(top: Spacing.m, leading: Spacing.m, bottom: Spacing.m, trailing: Spacing.m))
+                } header: { Text("App icon") }
+
+                Section {
                     LabeledContent("Room made with Roomy", value: Format.bytes(model.totalFreed))
                     LabeledContent("Photo library", value: Format.bytes(max(model.result.libraryBytes, 0)))
                     LabeledContent("Current streak", value: "\(model.currentStreak) days")
@@ -300,6 +305,74 @@ private struct AppearanceThumb: View {
             .padding(10)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background(canvas)
+        }
+    }
+}
+
+/// Picks the Home Screen icon: the current mark, or the classic one it replaced.
+/// iOS shows its own short alert after the change; that alert can't be turned off.
+private struct AppIconPicker: View {
+    private struct Choice: Identifiable {
+        let id: String
+        let iconName: String?
+        let preview: String
+        let title: String
+    }
+
+    private let choices = [
+        Choice(id: "roomy", iconName: nil, preview: "IconPreviewNew", title: "Roomy"),
+        Choice(id: "classic", iconName: "AppIconClassic", preview: "IconPreviewClassic", title: "Classic"),
+    ]
+    @State private var current: String?
+    @State private var failed = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.s) {
+            HStack(spacing: Spacing.l) {
+                ForEach(choices) { choice in
+                    let selected = current == choice.iconName
+                    Button {
+                        set(choice)
+                    } label: {
+                        VStack(spacing: Spacing.s) {
+                            Image(choice.preview)
+                                .resizable()
+                                .frame(width: 60, height: 60)
+                                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                    .strokeBorder(Color.roomyLine, lineWidth: Spacing.hairline))
+                                .padding(3)
+                                .overlay(RoundedRectangle(cornerRadius: 17, style: .continuous)
+                                    .strokeBorder(selected ? Color.roomyInk : .clear, lineWidth: 2))
+                            Text(choice.title).font(.footnote.weight(.medium)).foregroundStyle(Color.roomyInk)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(PressableStyle(scale: 0.95))
+                    .accessibilityLabel("\(choice.title) icon")
+                    .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+                }
+                Spacer(minLength: 0)
+            }
+            .animation(.roomySnappy, value: current)
+            .onAppear { current = UIApplication.shared.alternateIconName }
+            if failed {
+                Text("The icon couldn't change just now. Try again in a moment.")
+                    .font(.footnote).foregroundStyle(Color.roomyMuted)
+            }
+        }
+    }
+
+    private func set(_ choice: Choice) {
+        guard choice.iconName != current, UIApplication.shared.supportsAlternateIcons else { return }
+        Task { @MainActor in
+            do {
+                try await UIApplication.shared.setAlternateIconName(choice.iconName)
+                current = choice.iconName
+                failed = false
+            } catch {
+                failed = true
+            }
         }
     }
 }
