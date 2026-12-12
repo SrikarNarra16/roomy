@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import Photos
+import PhotosUI
 import SwiftUI
 import UIKit
 import WidgetKit
