@@ -17,7 +17,7 @@
   --line: #E2E2DD;
   --danger: #D93A3F;
   --bar: rgba(246, 246, 243, .8);
-  --st-photos: #2F6FDB; --st-other: #D98A1C; --st-free: #D5D5D0; --st-videos: #7A5AE0;
+  --st-photos: #2F6FDB; --st-other: #D98A1C; --st-free: var(--mint); --ring-used: #D2D2CD; --st-canfree: #9CD8C6; --st-videos: #7A5AE0;
   --st-live: #D94F7A; --st-screenshots: #1593B8; --st-selfies: #6E9B1E; --st-bursts: #C0602A;
   --shadow: 0 0 0 1px var(--line);
 
@@ -60,7 +60,7 @@
   --line: #2B2B2E;
   --danger: #D93A3F;
   --bar: rgba(11, 11, 12, .76);
-  --st-photos: #6EA8FF; --st-other: #F2B35C; --st-free: #3A3A3E; --st-videos: #A98BFF;
+  --st-photos: #6EA8FF; --st-other: #F2B35C; --st-free: var(--mint); --ring-used: #3E3E43; --st-canfree: #2C7461; --st-videos: #A98BFF;
   --st-live: #FF8AB0; --st-screenshots: #5CC8F0; --st-selfies: #B5D65C; --st-bursts: #FF9966;
   --shadow: 0 0 0 1px var(--line);
   }
@@ -80,7 +80,7 @@
   --line: #2B2B2E;
   --danger: #D93A3F;
   --bar: rgba(11, 11, 12, .76);
-  --st-photos: #6EA8FF; --st-other: #F2B35C; --st-free: #3A3A3E; --st-videos: #A98BFF;
+  --st-photos: #6EA8FF; --st-other: #F2B35C; --st-free: var(--mint); --ring-used: #3E3E43; --st-canfree: #2C7461; --st-videos: #A98BFF;
   --st-live: #FF8AB0; --st-screenshots: #5CC8F0; --st-selfies: #B5D65C; --st-bursts: #FF9966;
   --shadow: 0 0 0 1px var(--line);
 }
@@ -379,9 +379,8 @@ button.ring { border: 0; padding: 0; background: none; color: inherit; cursor: p
 button.ring.press:active { transform: scale(.92) }
 .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible }
 .ring circle { fill: none; stroke-width: 7; stroke-linecap: round }
-.ring .tr { stroke: var(--surface2) }
-.ring .u { stroke: var(--ink); transition: stroke-dashoffset .9s var(--spring) }
-.ring .rc { stroke: var(--mint); transition: stroke-dashoffset .9s var(--spring), stroke-dasharray .9s var(--spring) }
+.ring .u { stroke: var(--ring-used); transition: stroke-dashoffset .9s var(--spring), stroke-dasharray .9s var(--spring) }
+.ring .fr { stroke: var(--mint); transition: stroke-dashoffset .9s var(--spring), stroke-dasharray .9s var(--spring) }
 .ring .sweep { position: absolute; inset: 0; border-radius: 50%; opacity: 0; transition: opacity .3s;
   background: conic-gradient(from 0deg, transparent 0 76%, var(--mint) 100%);
   -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 7px), #000 calc(100% - 6.5px));

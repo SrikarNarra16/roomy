@@ -383,20 +383,28 @@
     }).then(() => paint(p));
   };
 
-  const ring = { u: $('.ring .u'), rc: $('.ring .rc') };
+  // Home ring: the used part in a quiet grey, the free part in mint, with a small gap at each join.
+  // pathLength is 100; a round cap of the 7px stroke on a 34.5 radius reaches 1.615 units past each end.
+  const ring = { u: $('.ring .u'), fr: $('.ring .fr'), btn: $('button.ring') };
+  const arc = (el, from, to) => {
+    const cap = 1.615, gap = 1.11, len = to - from - 2 * cap - gap;
+    el.style.visibility = len > 0 ? '' : 'hidden';
+    el.setAttribute('stroke-dasharray', `${Math.max(len, 0).toFixed(2)} 100`);
+    el.setAttribute('stroke-dashoffset', `${(-(from + cap + gap / 2)).toFixed(2)}`);
+  };
+  const freePct = () => Math.round((TOTAL - USED) / TOTAL * 100);
   const drawRings = () => {
-    const used = USED / TOTAL * 100, room = Math.min(used, reclaimable() / TOTAL * 100);
-    const solid = Math.max(0, used - room);
-    ring.u.setAttribute('stroke-dasharray', `${solid.toFixed(2)} 100`);
-    ring.rc.setAttribute('stroke-dasharray', `${room.toFixed(2)} 100`);
-    ring.rc.setAttribute('stroke-dashoffset', `${(-solid).toFixed(2)}`);
+    const used = USED / TOTAL * 100;
+    arc(ring.u, 0, used);
+    arc(ring.fr, used, 100);
+    ring.btn?.setAttribute('aria-label', `Storage details, ${freePct()}% free`);
   };
   const words = { kicker: $('#kicker'), headline: $('#headline'), detail: $('#detail'), free: $('#free'), pct: $('#pct'), freed: $('#freed') };
   const readout = document.getElementById('readout'), readoutBar = document.getElementById('readout-bar');
   const setReadout = (html, f) => { if (readout) readout.innerHTML = html; readoutBar?.style.setProperty('--f', f) };
   const settleHome = (roll = false) => {
     const rec = reclaimable();
-    words.pct.textContent = `${Math.round(USED / TOTAL * 100)}%`;
+    words.pct.textContent = `${freePct()}%`;
     words.free.textContent = `${fmt(TOTAL - USED)} free of ${fmt(TOTAL)}`;
     if (rec < 1e6) {
       words.kicker.textContent = 'Your library is';
@@ -511,8 +519,7 @@
     words.headline.textContent = 'Scanning';
     words.headline.dataset.b = '0';
     words.detail.hidden = true;
-    ring.u.setAttribute('stroke-dasharray', `${(USED / TOTAL * 100).toFixed(2)} 100`);
-    ring.rc.setAttribute('stroke-dasharray', '0 100');
+    drawRings();
     scanFrame(0, loading);
     paintLastScan(true);
     return loading;
@@ -1249,8 +1256,8 @@
     const kinds = KIND_DEFS.map(([id, title, , gb, about], i) => ({ id, title, count: kindCounts[i], bytes: gb * GB * f, about, color: `--st-${id}` }));
     const device = [
       { id: 'photos', title: 'Photos to keep', bytes: library - canFree, color: '--st-photos' },
-      { id: 'free-up', title: 'Roomy can free', bytes: canFree, color: '--mint' },
       { id: 'other', title: all ? 'Apps and system' : 'Everything else', bytes: USED - library, color: '--st-other' },
+      { id: 'free-up', title: 'Roomy can free', bytes: canFree, color: '--st-canfree' },
       { id: 'free', title: 'Free', bytes: TOTAL - USED, color: '--st-free' },
     ].filter(s => s.bytes > 0);
     const piles = S.piles.map(p => ({ p, b: saving(p), n: remain(p).count })).filter(x => x.b > 1e6).sort((a, b) => b.b - a.b);
@@ -1313,8 +1320,8 @@
     const devCard = stScroll.querySelector('[data-card="device"]');
     let showDev;
     const devRing = donut(devCard.querySelector('.donut'), device, (s, total) => s
-      ? `<span class="k" style="color:var(${s.color === '--st-free' ? '--muted' : s.color})">${s.title}</span><b>${fmt(s.bytes)}</b><span class="c-muted">${pct(s.bytes, total)}</span>`
-      : `<b class="xl">${Math.round(USED / TOTAL * 100)}%</b><span class="c-muted">used</span>`, id => showDev(id));
+      ? `<span class="k" style="color:var(${s.id === 'free' || s.id === 'free-up' ? '--accent' : s.color})">${s.title}</span><b>${fmt(s.bytes)}</b><span class="c-muted">${pct(s.bytes, total)}</span>`
+      : `<b class="xl">${freePct()}%</b><span class="c-muted">free</span>`, id => showDev(id));
     showDev = wireLegend(devCard, devRing);
     const kindCard = stScroll.querySelector('[data-card="kinds"]');
     let showKind;
