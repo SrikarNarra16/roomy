@@ -383,20 +383,20 @@
     }).then(() => paint(p));
   };
 
-  // Home ring: the used part in a quiet grey, the free part in mint, with a small gap at each join.
-  // pathLength is 100; a round cap of the 7px stroke on a 34.5 radius reaches 1.615 units past each end.
-  const ring = { u: $('.ring .u'), fr: $('.ring .fr'), btn: $('button.ring') };
-  const arc = (el, from, to) => {
-    const cap = 1.615, gap = 1.11, len = to - from - 2 * cap - gap;
-    el.style.visibility = len > 0 ? '' : 'hidden';
-    el.setAttribute('stroke-dasharray', `${Math.max(len, 0).toFixed(2)} 100`);
-    el.setAttribute('stroke-dashoffset', `${(-(from + cap + gap / 2)).toFixed(2)}`);
-  };
-  const freePct = () => Math.round((TOTAL - USED) / TOTAL * 100);
-  const drawRings = () => {
-    const used = USED / TOTAL * 100;
-    arc(ring.u, 0, used);
-    arc(ring.fr, used, 100);
+  // Like the app's StorageRing: free space is mint from the top, clockwise; the room Roomy can free is pale
+  // mint right after it, so clearing turns pale into mint; the rest, used, is the quiet grey track.
+  // In the sample, what you clear here comes back as free space, so the number grows as you clean.
+  const cleared = () => Math.max(0, S.total - FREED_BEFORE);
+  const usedNow = () => Math.max(0, USED - cleared());
+  const freeNow = () => TOTAL - usedNow();
+  const freePct = () => Math.round(freeNow() / TOTAL * 100);
+  const ring = { cf: $('.ring .cf'), fr: $('.ring .fr'), btn: $('button.ring') };
+  const drawRings = (scanning = false) => {
+    const free = freeNow() / TOTAL * 100, canFree = scanning ? 0 : Math.min(reclaimable() / TOTAL * 100, 100 - free);
+    ring.fr.setAttribute('stroke-dasharray', `${free.toFixed(2)} 100`);
+    ring.cf.style.visibility = canFree > .2 ? '' : 'hidden';
+    ring.cf.setAttribute('stroke-dasharray', `${canFree.toFixed(2)} 100`);
+    ring.cf.setAttribute('stroke-dashoffset', `${(-free).toFixed(2)}`);
     ring.btn?.setAttribute('aria-label', `Storage details, ${freePct()}% free`);
   };
   const words = { kicker: $('#kicker'), headline: $('#headline'), detail: $('#detail'), free: $('#free'), pct: $('#pct'), freed: $('#freed') };
@@ -405,7 +405,7 @@
   const settleHome = (roll = false) => {
     const rec = reclaimable();
     words.pct.textContent = `${freePct()}%`;
-    words.free.textContent = `${fmt(TOTAL - USED)} free of ${fmt(TOTAL)}`;
+    words.free.textContent = `${fmt(freeNow())} free of ${fmt(TOTAL)}`;
     if (rec < 1e6) {
       words.kicker.textContent = 'Your library is';
       words.headline.textContent = 'All tidy';
@@ -519,7 +519,7 @@
     words.headline.textContent = 'Scanning';
     words.headline.dataset.b = '0';
     words.detail.hidden = true;
-    drawRings();
+    drawRings(true);
     scanFrame(0, loading);
     paintLastScan(true);
     return loading;
@@ -1084,6 +1084,8 @@
   doneSheet.w.querySelector('[data-done]').addEventListener('click', async () => {
     await closeSheet(doneSheet);
     goTo('home');
+    // The cleared room counts once Done is tapped: Freed with Roomy rolls up and the ring's mint grows.
+    if (!donePreview) settleHome(!still());
     if (!donePreview) setTimeout(() => {
       const t = $$('.pile', tilesEl).find(x => x.classList.contains('empty'));
       t?.classList.add('hint');
@@ -1250,15 +1252,15 @@
 
   const buildStorage = () => {
     const f = S.f, all = S.range === 'all';
-    const library = Math.min(LIB_BYTES * f, USED);
+    const library = Math.max(0, Math.min(LIB_BYTES * f - cleared(), usedNow()));
     const canFree = Math.min(reclaimable(), library);
     const kindCounts = largest(S.scanned, KIND_DEFS.map(k => k[2]));
     const kinds = KIND_DEFS.map(([id, title, , gb, about], i) => ({ id, title, count: kindCounts[i], bytes: gb * GB * f, about, color: `--st-${id}` }));
     const device = [
       { id: 'photos', title: 'Photos to keep', bytes: library - canFree, color: '--st-photos' },
-      { id: 'other', title: all ? 'Apps and system' : 'Everything else', bytes: USED - library, color: '--st-other' },
+      { id: 'other', title: all ? 'Apps and system' : 'Everything else', bytes: usedNow() - library, color: '--st-other' },
       { id: 'free-up', title: 'Roomy can free', bytes: canFree, color: '--st-canfree' },
-      { id: 'free', title: 'Free', bytes: TOTAL - USED, color: '--st-free' },
+      { id: 'free', title: 'Free', bytes: freeNow(), color: '--st-free' },
     ].filter(s => s.bytes > 0);
     const piles = S.piles.map(p => ({ p, b: saving(p), n: remain(p).count })).filter(x => x.b > 1e6).sort((a, b) => b.b - a.b);
     const years = all ? YEAR_DEFS.map(([y, c, gb]) => ({ y, c, b: gb * GB }))
@@ -1289,7 +1291,7 @@
     stScroll.innerHTML = `<div class="st-col">
       <section class="st-card" data-card="device">
         <div class="donut big"><svg viewBox="-50 -50 100 100"></svg><div class="mid"></div></div>
-        <div class="figs"><div><b>${fmt(USED)}</b><span>Used</span></div><div><b>${fmt(TOTAL - USED)}</b><span>Free</span></div><div><b>${fmt(TOTAL)}</b><span>Total</span></div></div>
+        <div class="figs"><div><b>${fmt(usedNow())}</b><span>Used</span></div><div><b>${fmt(freeNow())}</b><span>Free</span></div><div><b>${fmt(TOTAL)}</b><span>Total</span></div></div>
         ${legend(device, devDetail)}
       </section>
       <section class="st-card" data-card="kinds">

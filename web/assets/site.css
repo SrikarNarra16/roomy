@@ -17,7 +17,7 @@
   --line: #E2E2DD;
   --danger: #D93A3F;
   --bar: rgba(246, 246, 243, .8);
-  --st-photos: #2F6FDB; --st-other: #D98A1C; --st-free: var(--mint); --ring-used: #D2D2CD; --st-canfree: #9CD8C6; --st-videos: #7A5AE0;
+  --st-photos: #2F6FDB; --st-other: #D98A1C; --st-free: var(--mint); --ring-used: #DCDCD7; --st-canfree: #9FDCCA; --st-videos: #7A5AE0;
   --st-live: #D94F7A; --st-screenshots: #1593B8; --st-selfies: #6E9B1E; --st-bursts: #C0602A;
   --shadow: 0 0 0 1px var(--line);
 
@@ -60,7 +60,7 @@
   --line: #2B2B2E;
   --danger: #D93A3F;
   --bar: rgba(11, 11, 12, .76);
-  --st-photos: #6EA8FF; --st-other: #F2B35C; --st-free: var(--mint); --ring-used: #3E3E43; --st-canfree: #2C7461; --st-videos: #A98BFF;
+  --st-photos: #6EA8FF; --st-other: #F2B35C; --st-free: var(--mint); --ring-used: #3A3A3E; --st-canfree: #2B6F5D; --st-videos: #A98BFF;
   --st-live: #FF8AB0; --st-screenshots: #5CC8F0; --st-selfies: #B5D65C; --st-bursts: #FF9966;
   --shadow: 0 0 0 1px var(--line);
   }
@@ -80,7 +80,7 @@
   --line: #2B2B2E;
   --danger: #D93A3F;
   --bar: rgba(11, 11, 12, .76);
-  --st-photos: #6EA8FF; --st-other: #F2B35C; --st-free: var(--mint); --ring-used: #3E3E43; --st-canfree: #2C7461; --st-videos: #A98BFF;
+  --st-photos: #6EA8FF; --st-other: #F2B35C; --st-free: var(--mint); --ring-used: #3A3A3E; --st-canfree: #2B6F5D; --st-videos: #A98BFF;
   --st-live: #FF8AB0; --st-screenshots: #5CC8F0; --st-selfies: #B5D65C; --st-bursts: #FF9966;
   --shadow: 0 0 0 1px var(--line);
 }
@@ -379,8 +379,9 @@ button.ring { border: 0; padding: 0; background: none; color: inherit; cursor: p
 button.ring.press:active { transform: scale(.92) }
 .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible }
 .ring circle { fill: none; stroke-width: 7; stroke-linecap: round }
-.ring .u { stroke: var(--ring-used); transition: stroke-dashoffset .9s var(--spring), stroke-dasharray .9s var(--spring) }
-.ring .fr { stroke: var(--mint); transition: stroke-dashoffset .9s var(--spring), stroke-dasharray .9s var(--spring) }
+.ring .u { stroke: var(--ring-used) }
+.ring .cf { stroke: var(--st-canfree); transition: stroke-dashoffset .9s var(--spring), stroke-dasharray .9s var(--spring) }
+.ring .fr { stroke: var(--mint); transition: stroke-dasharray .9s var(--spring) }
 .ring .sweep { position: absolute; inset: 0; border-radius: 50%; opacity: 0; transition: opacity .3s;
   background: conic-gradient(from 0deg, transparent 0 76%, var(--mint) 100%);
   -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 7px), #000 calc(100% - 6.5px));
@@ -388,7 +389,7 @@ button.ring.press:active { transform: scale(.92) }
 .scanning .ring .sweep { opacity: 1; animation: spin 1.8s linear infinite }
 @keyframes spin { to { transform: rotate(360deg) } }
 .ring .mid { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; font: 400 11px/13px var(--text) }
-.ring .pct { font: 600 13px/16px var(--text); font-variant-numeric: tabular-nums }
+.ring .pct { font: 600 13px/16px var(--text); font-variant-numeric: tabular-nums; color: var(--accent) }
 .storage { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; padding-top: 12px; border-top: .5px solid var(--line) }
 .st-row { display: flex; justify-content: space-between; gap: 8px; font-variant-numeric: tabular-nums }
 .st-btn { border: 0; padding: 0; margin: 0; background: none; color: inherit; font: inherit; text-align: left; width: 100%; cursor: pointer }
@@ -869,7 +870,7 @@ footer { border-top: .5px solid var(--line); padding-block: 40px 48px; font-size
 .donut path { cursor: pointer; transition: opacity .3s }
 .donut .mid { position: absolute; inset: 22%; display: grid; place-content: center; text-align: center; gap: 1px; pointer-events: none; font: 400 13px/17px var(--text); font-variant-numeric: tabular-nums }
 .donut .mid b { font: 600 22px/27px var(--text); letter-spacing: -.3px }
-.donut .mid b.xl { font-size: 34px; line-height: 40px; letter-spacing: -.8px }
+.donut .mid b.xl { font-size: 34px; line-height: 40px; letter-spacing: -.8px; color: var(--accent) }
 .donut .mid .k { font: 600 13px/17px var(--text) }
 .donut .mid.swap { animation: mid-in .35s var(--snappy) }
 @keyframes mid-in { from { opacity: 0; transform: scale(.94) } }
