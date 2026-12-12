@@ -8,6 +8,8 @@ struct RoomyApp: App {
     init() {
         // Widget buttons open Roomy and hand their request to the same router as links and Siri.
         IntentInbox.connect { LinkRouter.shared.pending = $0 }
+        // A tapped Sunday tidy reminder opens the tidy.
+        NotificationRouter.shared.connect()
     }
 
     var body: some Scene {

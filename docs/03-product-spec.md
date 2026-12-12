@@ -70,6 +70,12 @@ with room made + Recap card.
    least 4 weeks; under 1 MB a day counts as not growing. Home shows it under the storage line only when it's
    6 months or less (red at 30 days or less); the storage view always says it in a sentence, including that
    apps grow too. Rules in `SpaceForecast` (Swift and Kotlin), tested in both.
+11. **Sunday tidy**: a short weekly pile of the last 7 days' look-alike extras and screenshots, at most 60
+   (look-alikes first). Home shows a "Sunday tidy" row from Saturday to Monday when there's something in it.
+   Look-alike extras come marked, because the best shot is kept; screenshots wait for a tap. Clearing goes
+   through the usual gate and counts toward the free 1 GB. An opt-in local reminder (off by default, switch in
+   the tidy and in Settings) comes every Sunday at 10 am with generic text, and opens the tidy (roomy://tidy).
+   Rules in `WeeklyTidy` (Swift and Kotlin), tested in both.
 
 ## Later (v1.x)
 Private vault, contacts merge, natural-language photo search, family-shared libraries, Apple Watch streak.

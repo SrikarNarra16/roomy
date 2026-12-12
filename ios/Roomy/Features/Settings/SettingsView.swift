@@ -13,6 +13,7 @@ struct SettingsView: View {
     @State private var addingSamples = false
     @State private var sampleMessage: String?
     @State private var infoPage: InfoPage?
+    @State private var notificationsOff = false
     @AppStorage(Appearance.storageKey) private var appearance: Appearance = .system
 
     var body: some View {
@@ -93,13 +94,24 @@ struct SettingsView: View {
                         SettingsRow(icon: "iphone.radiowaves.left.and.right", title: "Haptics")
                     }
                     .onChange(of: model.hapticsOn) { _, _ in Haptics.tick() }
+                    Toggle(isOn: Binding(get: { model.tidyReminderOn }, set: { on in
+                        Haptics.tick()
+                        Task { if !(await model.setTidyReminder(on)) { notificationsOff = true } }
+                    })) {
+                        SettingsRow(icon: "sparkles", title: "Sunday tidy reminder")
+                    }
                     LabeledContent("Kept forever", value: "\(model.keepForever.count)")
                     if !model.keepForever.isEmpty {
                         Button("Let Roomy suggest them again", role: .destructive) { confirmClearKeep = true }
                     }
                     Button("Scan again") { model.scan(force: true) }
                 } header: { Text("Roomy") } footer: {
-                    Text("Favourites, hidden photos and anything you keep forever are never suggested.")
+                    Text("The Sunday reminder comes at 10 in the morning and is set on your \(Device.name). Favourites, hidden photos and anything you keep forever are never suggested.")
+                }
+                .alert("Notifications are off", isPresented: $notificationsOff) {
+                    Button("OK", role: .cancel) {}
+                } message: {
+                    Text("To get the Sunday reminder, allow notifications for Roomy in Settings, then turn it on again.")
                 }
 
                 #if DEBUG

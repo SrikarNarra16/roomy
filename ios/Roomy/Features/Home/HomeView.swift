@@ -8,6 +8,7 @@ enum Route: Hashable {
     case months
     case wrapped
     case privatePhotos
+    case tidy
 }
 
 /// Names, icons and nouns for each pile, shared by the home screen and the review screens.
@@ -239,6 +240,7 @@ struct HomeView: View {
         case .months: MonthPickerView { push(.deck($0)) }
         case .wrapped: WrappedView()
         case .privatePhotos: PrivatePhotosView()
+        case .tidy: TidyView()
         }
     }
 
@@ -272,6 +274,14 @@ struct HomeView: View {
                         .zoomSource("memories", in: zoom)
                         .transition(.opacity.combined(with: .scale(scale: 0.97, anchor: .top)))
                         .staggered(2, visible: $appeared)
+                    }
+
+                    if model.showsTidy {
+                        Card(padding: 0) {
+                            RowLink(systemImage: "sparkles", title: "Sunday tidy", subtitle: tidySubtitle) { show(.tidy) }
+                        }
+                        .transition(.opacity)
+                        .staggered(3, visible: $appeared)
                     }
 
                     SectionHeader(title: "Clean up", actionTitle: model.scanRange.title()) { showRange = true }
@@ -337,6 +347,12 @@ struct HomeView: View {
 
     private var year: Int { Calendar.current.component(.year, from: Date()) }
 
+    /// What this week left behind, for the Sunday tidy row.
+    private var tidySubtitle: String {
+        let ids = model.tidyPicks.all
+        return "\(ids.count) from this week · \(Format.bytes(model.bytes(of: ids)))"
+    }
+
     /// How many photos of ID documents and cards the scan found, and what Roomy can do with them.
     private var privateSubtitle: String {
         let n = model.privateIds.count
@@ -373,6 +389,7 @@ struct HomeView: View {
         let target: [Route]
         switch link {
         case .home, .scan: target = []
+        case .tidy: target = [.tidy]
         case .onThisDay: target = [.deck(.onThisDay)]
         case .selfies: target = [.deck(.selfies)]
         case .pile(let slug):

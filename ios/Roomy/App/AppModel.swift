@@ -44,6 +44,8 @@ final class AppModel {
     var hasOnboarded: Bool { didSet { defaults.set(hasOnboarded, forKey: Keys.onboarded) } }
     var hapticsOn: Bool { didSet { defaults.set(hapticsOn, forKey: Keys.haptics) } }
     var cloudProvider: String { didSet { defaults.set(cloudProvider, forKey: Keys.cloud) } }
+    /// Whether the Sunday tidy reminder is on. Off until the person turns it on.
+    private(set) var tidyReminderOn: Bool
     private(set) var keepForever: Set<String>
     /// Photos the person said aren't private, so the private-photo finder leaves them out.
     private(set) var notPrivate: Set<String>
@@ -75,7 +77,7 @@ final class AppModel {
         static let onboarded = "onboarded", haptics = "haptics", cloud = "cloudProvider", keep = "keepForever"
         static let freed = "totalFreed", streak = "streak", lastClean = "lastCleanDay"
         static let reviewed = "reviewedToday", reviewedDay = "reviewedDay", range = "scanRange"
-        static let freedLog = "freedLog", notPrivate = "notPrivate"
+        static let freedLog = "freedLog", notPrivate = "notPrivate", tidyReminder = "tidyReminder"
     }
 
     init() {
@@ -84,6 +86,7 @@ final class AppModel {
         cloudProvider = defaults.string(forKey: Keys.cloud) ?? "iCloud"
         keepForever = Set(defaults.stringArray(forKey: Keys.keep) ?? [])
         notPrivate = Set(defaults.stringArray(forKey: Keys.notPrivate) ?? [])
+        tidyReminderOn = defaults.bool(forKey: Keys.tidyReminder)
         if let data = defaults.data(forKey: Keys.range), let range = try? JSONDecoder().decode(ScanRange.self, from: data) {
             scanRange = range
         } else {
@@ -472,6 +475,45 @@ final class AppModel {
     func markNotPrivate(_ ids: [String]) {
         notPrivate.formUnion(ids)
         defaults.set(Array(notPrivate), forKey: Keys.notPrivate)
+    }
+
+    // MARK: - Sunday tidy
+
+    /// This week's look-alike extras and screenshots, at most 60, for the Sunday tidy. Cached, and worked out
+    /// again when the hour or the results change.
+    var tidyPicks: WeeklyTidy.Picks {
+        let shots = result.piles[.screenshots]?.itemIds ?? []
+        let deletes = result.groups.reduce(0) { $0 + $1.deleteIds.count }
+        let hour = Int(Date().timeIntervalSince1970 / 3600)
+        let key = "\(hour)-\(result.orderedIds.count)-\(result.orderedIds.first ?? "")-\(shots.count)-\(deletes)-\(keepForever.count)"
+        if key == tidyKey { return tidyCached }
+        let picks = WeeklyTidy.pick(screenshots: shots, lookAlikes: result.groups.flatMap(\.deleteIds),
+                                    items: result.items, now: Int64(Date().timeIntervalSince1970))
+        tidyKey = key
+        tidyCached = picks
+        return picks
+    }
+    @ObservationIgnored private var tidyKey = ""
+    @ObservationIgnored private var tidyCached = WeeklyTidy.Picks()
+
+    /// Whether home shows the Sunday tidy now: from Saturday to Monday, when this week left something to clear.
+    var showsTidy: Bool {
+        guard lastScan != nil, !(isScanning && showsPartialResults) else { return false }
+        return WeeklyTidy.showsOn(weekday: Calendar.current.component(.weekday, from: Date())) && !tidyPicks.isEmpty
+    }
+
+    /// Turns the Sunday reminder on or off. Returns false when notifications are off for Roomy in Settings.
+    @discardableResult
+    func setTidyReminder(_ on: Bool) async -> Bool {
+        if on {
+            let scheduled = await TidyReminder.enable()
+            tidyReminderOn = scheduled
+        } else {
+            TidyReminder.disable()
+            tidyReminderOn = false
+        }
+        defaults.set(tidyReminderOn, forKey: Keys.tidyReminder)
+        return tidyReminderOn == on
     }
 
     // MARK: - Free scan, paid clean
