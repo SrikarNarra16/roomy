@@ -60,11 +60,14 @@ enum Analyzer {
         return drawn ? buffer.map(Int.init) : nil
     }
 
-    /// Sharpness, brightness and, when asked, a feature print, face quality and screenshot text.
+    /// Sharpness, brightness and, when asked, a feature print, face quality, screenshot text and, for photos
+    /// that look saved from a chat, whether their text makes them a greeting, meme or quote.
     /// Synchronous so it can run inside an autorelease pool; returns the image for the async aesthetics pass.
-    static func basic(_ asset: PHAsset, wantFeature: Bool, wantFaces: Bool, isScreenshot: Bool) -> (Analysis, CGImage)? {
+    static func basic(_ asset: PHAsset, wantFeature: Bool, wantFaces: Bool, isScreenshot: Bool,
+                      wantForwardText: Bool = false) -> (Analysis, CGImage)? {
         autoreleasepool {
-            guard let image = loadImage(asset, maxSide: isScreenshot ? 1200 : 512),
+            let readsText = isScreenshot || wantForwardText
+            guard let image = loadImage(asset, maxSide: isScreenshot ? 1200 : (wantForwardText ? 1024 : 512)),
                   let g = gray(image) else { return nil }
             let sharpness = Blur.laplacianVariance(g.pixels, width: g.width, height: g.height)
             let brightness = Double(g.pixels.reduce(0, +)) / Double(g.pixels.count) / 255
@@ -81,7 +84,7 @@ enum Analyzer {
             textRequest.usesLanguageCorrection = false
             if wantFeature { requests.append(featureRequest) }
             if wantFaces { requests.append(faceRequest) }
-            if isScreenshot { requests.append(textRequest) }
+            if readsText { requests.append(textRequest) }
             if !requests.isEmpty {
                 try? VNImageRequestHandler(cgImage: image, options: [:]).perform(requests)
             }
@@ -95,9 +98,11 @@ enum Analyzer {
                 let q = (faceRequest.results ?? []).compactMap(\.faceCaptureQuality).map(Double.init)
                 analysis.faceQuality = q.min()
             }
-            if isScreenshot {
-                let text = (textRequest.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: " ")
-                analysis.screenshotKind = ScreenshotRules.classify(text).rawValue
+            if readsText {
+                let lines = (textRequest.results ?? []).compactMap { $0.topCandidates(1).first?.string }
+                let text = lines.joined(separator: " ")
+                if isScreenshot { analysis.screenshotKind = ScreenshotRules.classify(text).rawValue }
+                if wantForwardText { analysis.forwardKind = Forwards.classify(text, lines: lines.count).rawValue }
             }
             return (analysis, image)
         }
@@ -106,11 +111,11 @@ enum Analyzer {
     /// Runs `basic` on a background queue so several photos can be measured at once without tying up
     /// Swift's shared worker threads, which the image loading would otherwise block while it waits.
     static func basicInBackground(_ asset: PHAsset, wantFeature: Bool, wantFaces: Bool,
-                                  isScreenshot: Bool) async -> (Analysis, CGImage)? {
+                                  isScreenshot: Bool, wantForwardText: Bool = false) async -> (Analysis, CGImage)? {
         await withCheckedContinuation { continuation in
             workQueue.async {
                 continuation.resume(returning: basic(asset, wantFeature: wantFeature, wantFaces: wantFaces,
-                                                     isScreenshot: isScreenshot))
+                                                     isScreenshot: isScreenshot, wantForwardText: wantForwardText))
             }
         }
     }

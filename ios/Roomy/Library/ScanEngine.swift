@@ -22,6 +22,8 @@ struct ScanResult: Sendable {
     var groups: [SimilarGroup] = []
     var piles: [PileKind: Pile] = [:]
     var screenshotKinds: [String: ScreenshotRules.Kind] = [:]
+    /// Photos saved from chats whose text makes them a greeting, meme or quote.
+    var forwardKinds: [String: Forwards.Kind] = [:]
     var libraryBytes: Int64 = 0
     var selfieIds: Set<String> = []
     /// Why each suggested item was suggested, in plain words with the numbers and limits behind it.
@@ -35,7 +37,7 @@ struct ScanResult: Sendable {
     var reclaimableBytes: Int64 {
         var seen = Set<String>()
         var sum: Int64 = 0
-        let order: [PileKind] = [.similar, .blurry, .screenshots, .expiredScreenshots, .largeVideos, .livePhotos]
+        let order: [PileKind] = [.similar, .blurry, .forwards, .screenshots, .expiredScreenshots, .largeVideos, .livePhotos]
         for kind in order {
             guard let pile = piles[kind] else { continue }
             for id in pile.itemIds where seen.insert(id).inserted {
@@ -215,6 +217,9 @@ struct ScanEngine {
                 if let raw = analysis.screenshotKind, let kind = ScreenshotRules.Kind(rawValue: raw), kind != .none {
                     result.screenshotKinds[item.id] = kind
                 }
+                if let raw = analysis.forwardKind, let kind = Forwards.Kind(rawValue: raw), kind != .none {
+                    result.forwardKinds[item.id] = kind
+                }
             } else if item.kind == .photo {
                 result.unreadable += 1
             }
@@ -311,13 +316,16 @@ struct ScanEngine {
 
     private func analyse(_ asset: PHAsset, item: MediaItem, wantFeature: Bool, wantFaces: Bool) async -> Analysis? {
         let modified = PhotoLibrary.modified(asset)
+        let wantForwardText = Forwards.isCandidate(item)
         if let cached = await cache.get(item.id, modified: modified),
            !wantFeature || cached.feature != nil || cached.dhashBits != nil,
-           !item.isScreenshot || cached.screenshotKind != nil {
+           !item.isScreenshot || cached.screenshotKind != nil,
+           !wantForwardText || cached.forwardKind != nil {
             return cached
         }
         guard let basic = await Analyzer.basicInBackground(asset, wantFeature: wantFeature, wantFaces: wantFaces,
-                                                           isScreenshot: item.isScreenshot) else { return nil }
+                                                           isScreenshot: item.isScreenshot,
+                                                           wantForwardText: wantForwardText) else { return nil }
         var analysis = basic.0
         analysis.modified = modified
         // Apple's aesthetics model is slower, so it runs for look-alikes (to pick the best shot) and for
@@ -371,6 +379,13 @@ struct ScanEngine {
         }
         result.piles[.expiredScreenshots] = Pile(kind: .expiredScreenshots, itemIds: expired.map(\.id),
                                                  reclaimableBytes: expired.reduce(0) { $0 + $1.bytes })
+        let forwards = Forwards.pile(result.orderedIds.compactMap { items[$0] }, kinds: result.forwardKinds)
+        result.piles[.forwards] = forwards
+        for id in forwards.itemIds {
+            guard let m = items[id], result.reasons[id] == nil else { continue }
+            let what = result.forwardKinds[id] == .greeting ? "greeting words" : "a few short lines of text, like a meme or quote"
+            result.reasons[id] = "Forward: \(m.width)x\(m.height), no location, \(what)"
+        }
     }
 
     private func group(_ items: [MediaItem], kind: SimilarGroup.Kind, gap: Int64,

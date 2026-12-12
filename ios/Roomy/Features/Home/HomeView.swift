@@ -19,10 +19,14 @@ extension PileKind {
         case .expiredScreenshots: "Expired screenshots"
         case .largeVideos: "Big videos"
         case .livePhotos: "Live Photos"
+        case .forwards: "Forwards"
         }
     }
 
-    /// A one-line name for the home tiles, so all six line up.
+    /// The order of the piles on the home screen: forwards sit with the other quick wins near the top.
+    static let homeOrder: [PileKind] = [.similar, .blurry, .forwards, .screenshots, .expiredScreenshots, .largeVideos, .livePhotos]
+
+    /// A one-line name for the home tiles, so they all line up.
     var shortTitle: String {
         self == .expiredScreenshots ? "Old screenshots" : title
     }
@@ -36,6 +40,7 @@ extension PileKind {
         case .expiredScreenshots: "clock.badge.xmark"
         case .largeVideos: "video"
         case .livePhotos: "livephoto"
+        case .forwards: "bubble.left.and.text.bubble.right"
         }
     }
 
@@ -361,11 +366,11 @@ struct HomeView: View {
         if link == .scan { scanNow() }
     }
 
-    /// The six piles as one grouped list, each with a photo from the pile so you can see what's inside.
+    /// The piles as one grouped list, each with a photo from the pile so you can see what's inside.
     private var piles: some View {
         Card(padding: 0) {
             VStack(spacing: 0) {
-                ForEach(Array(PileKind.allCases.enumerated()), id: \.element) { index, kind in
+                ForEach(Array(PileKind.homeOrder.enumerated()), id: \.element) { index, kind in
                     if index > 0 { RowDivider(inset: Spacing.m + PileRow.thumb + RowLink.gap) }
                     PileRow(kind: kind, count: count(kind), bytes: model.pile(kind)?.reclaimableBytes ?? 0,
                             coverId: model.pile(kind)?.itemIds.first, loading: loading(kind)) {
@@ -387,7 +392,7 @@ struct HomeView: View {
         guard model.isScanning else { return false }
         switch kind {
         case .similar: return model.scanStage != .done
-        case .blurry, .expiredScreenshots: return true
+        case .blurry, .expiredScreenshots, .forwards: return true
         default: return model.pile(kind) == nil
         }
     }

@@ -1,7 +1,7 @@
 import Foundation
 
 /// The smart piles on Home with how much room each could make. Mirrors Piles.kt.
-public enum PileKind: Int, CaseIterable, Sendable { case similar, blurry, screenshots, expiredScreenshots, largeVideos, livePhotos }
+public enum PileKind: Int, CaseIterable, Sendable { case similar, blurry, screenshots, expiredScreenshots, largeVideos, livePhotos, forwards }
 
 public struct Pile: Equatable, Sendable {
     public var kind: PileKind

@@ -36,6 +36,9 @@ struct ScanTheater: View {
     @State private var closing = false
     @State private var lastTap = Date.distantPast
 
+    /// Six tiles, two by three. Old screenshots are a part of Screenshots, so they don't get their own.
+    static let chipKinds = PileKind.homeOrder.filter { $0 != .expiredScreenshots }
+
     /// A scan this short counts as a quick rescan: a short finish, no lingering.
     static let quickScan: TimeInterval = 2.5
 
@@ -203,7 +206,7 @@ struct ScanTheater: View {
 
     private var piles: some View {
         LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-            ForEach(PileKind.allCases, id: \.self) { kind in
+            ForEach(Self.chipKinds, id: \.self) { kind in
                 PileChip(kind: kind, count: live.pileCounts[kind] ?? 0, cover: live.pileCovers[kind], finished: finished)
             }
         }

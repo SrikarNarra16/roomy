@@ -24,7 +24,12 @@ with room made + Recap card.
    - Screenshots, with "expired" sub-pile (OCR: boarding pass, OTP, QR, receipt, ticket older than 30 days).
    - Large videos (sorted by size) + compress (HEVC) with before/after size.
    - Live Photos → convert to still (saves the video half).
-   - Forwarded images (WhatsApp/Telegram albums, memes, "good morning" style) where detectable.
+   - Forwards: greeting images, memes and quotes saved from chats. A candidate is a still photo with no
+     location, not a screenshot or Live Photo, at most 2048 px on its long side (chat apps shrink what they
+     send). On-device text recognition then needs greeting words ("Good morning", "Happy Diwali", "Shubh
+     prabhat"...) or 2+ lines of 6 to 45 words (a meme or quote). Long text like a notice is left alone, and
+     so are photos of people with no text. All are marked in the review, so one tap clears them; clearing
+     counts toward the free 1 GB like any delete. Sits third on home, after look-alikes and blurry.
 4. **Swipe deck**: all photos, by month/year, or "On this day". Left = delete pile, right = keep, up = favourite.
    Undo. Batch confirm.
 5. **Review & confirm**: grid of everything marked, total size, one confirm → system delete dialog.

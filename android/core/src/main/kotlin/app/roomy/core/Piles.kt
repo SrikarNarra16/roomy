@@ -1,7 +1,7 @@
 package app.roomy.core
 
 /** The smart piles shown on Home, with how much room each could make. */
-enum class PileKind { SIMILAR, BLURRY, SCREENSHOTS, EXPIRED_SCREENSHOTS, LARGE_VIDEOS, LIVE_PHOTOS }
+enum class PileKind { SIMILAR, BLURRY, SCREENSHOTS, EXPIRED_SCREENSHOTS, LARGE_VIDEOS, LIVE_PHOTOS, FORWARDS }
 
 data class Pile(val kind: PileKind, val itemIds: List<String>, val reclaimableBytes: Long)
 

@@ -20,7 +20,7 @@ struct PileReviewView: View {
     private var allIds: [String] { model.pile(kind)?.itemIds ?? [] }
     private var pageIds: [String] { Array(allIds.dropFirst(page * Self.batch).prefix(Self.batch)) }
     private var pageCount: Int { max(1, Int(ceil(Double(allIds.count) / Double(Self.batch)))) }
-    private var isSmart: Bool { kind == .blurry || kind == .expiredScreenshots }
+    private var isSmart: Bool { kind == .blurry || kind == .expiredScreenshots || kind == .forwards }
     private var shrinks: Bool { kind.shrinks }
 
     var body: some View {
@@ -205,6 +205,7 @@ struct PileReviewView: View {
         case .expiredScreenshots: "Codes, passes, tickets and receipts that are past their use. Tap to unmark any you want to keep."
         case .largeVideos: "Your biggest videos. Compress keeps the video and saves about half the space. Hold to play."
         case .livePhotos: "Keep as stills drops the moving part and keeps the photo, with your edits."
+        case .forwards: "Greetings, memes and quotes saved from chats. They're all marked, so one tap clears them. Tap to unmark any you want to keep."
         }
     }
 }

@@ -50,6 +50,8 @@ struct RoomyCommands: Commands {
                 .keyboardShortcut("5", modifiers: .command)
             Button("Live Photos") { actions?.open(.pile(.livePhotos)) }
                 .keyboardShortcut("6", modifiers: .command)
+            Button("Forwards") { actions?.open(.pile(.forwards)) }
+                .keyboardShortcut("7", modifiers: .command)
             Divider()
             Button("On This Day") { actions?.open(.deck(.onThisDay)) }
                 .keyboardShortcut("d", modifiers: [.command, .shift])

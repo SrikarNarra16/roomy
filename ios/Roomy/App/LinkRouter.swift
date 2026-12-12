@@ -19,6 +19,7 @@ extension PileKind {
         case .expiredScreenshots: "oldscreenshots"
         case .largeVideos: "videos"
         case .livePhotos: "livephotos"
+        case .forwards: "forwards"
         }
     }
 

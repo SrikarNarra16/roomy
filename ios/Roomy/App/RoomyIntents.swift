@@ -5,7 +5,7 @@ import RoomyCore
 // deleted from a shortcut, because deleting always needs the iPhone's own confirmation in the app.
 
 enum CleanupPile: String, AppEnum {
-    case lookAlikes, blurry, screenshots, oldScreenshots, bigVideos, livePhotos
+    case lookAlikes, blurry, screenshots, oldScreenshots, bigVideos, livePhotos, forwards
 
     static var typeDisplayRepresentation: TypeDisplayRepresentation = "Cleanup pile"
     static var caseDisplayRepresentations: [CleanupPile: DisplayRepresentation] = [
@@ -15,6 +15,7 @@ enum CleanupPile: String, AppEnum {
         .oldScreenshots: DisplayRepresentation(title: "Old screenshots", image: .init(systemName: "clock.badge.xmark")),
         .bigVideos: DisplayRepresentation(title: "Big videos", image: .init(systemName: "video")),
         .livePhotos: DisplayRepresentation(title: "Live Photos", image: .init(systemName: "livephoto")),
+        .forwards: DisplayRepresentation(title: "Forwards", image: .init(systemName: "bubble.left.and.text.bubble.right")),
     ]
 
     var kind: PileKind {
@@ -25,6 +26,7 @@ enum CleanupPile: String, AppEnum {
         case .oldScreenshots: .expiredScreenshots
         case .bigVideos: .largeVideos
         case .livePhotos: .livePhotos
+        case .forwards: .forwards
         }
     }
 }
