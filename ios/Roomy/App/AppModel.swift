@@ -26,6 +26,9 @@ final class AppModel {
     /// person is waiting on it. A routine rescan keeps the last results on screen until the new ones are
     /// complete, so the counts don't drop and climb back.
     private(set) var showsPartialResults = true
+    /// What the running scan has found so far, for the full-screen scan. Filled on every scan, also when the
+    /// home screen keeps showing the last results.
+    private(set) var scanLive = ScanLive()
     private(set) var storage = DeviceStorage.current()
 
     // Progress the person has made
@@ -151,6 +154,12 @@ final class AppModel {
         }
     }
 
+    /// Stops the scan the person is watching. The last full results stay on screen.
+    func cancelScan() {
+        stopScanning()
+        scanStage = .done
+    }
+
     /// Stops a running scan and drops its results.
     private func stopScanning() {
         guard isScanning else { return }
@@ -223,6 +232,9 @@ final class AppModel {
         isScanning = true
         scanFraction = 0
         scanStage = .reading
+        scanLive = ScanLive()
+        // On a rescan the newest photos are already known, so the full-screen scan has photos to show at once.
+        scanLive.recentIds = Array(result.orderedIds.prefix(30))
         storage = DeviceStorage.current()
         liveActivity.scanStarted(foundBytes: showsPartialResults ? 0 : result.reclaimableBytes, personWaiting: showsPartialResults)
         let engine = ScanEngine(cache: cache, keepForever: keepForever, range: scanRange)
@@ -244,6 +256,7 @@ final class AppModel {
             let final = await worker.value
             guard let self, generation == self.scanGeneration, !Task.isCancelled else { return }
             self.result = self.reconciled(final)
+            self.scanLive.update(from: self.result, total: self.result.orderedIds.count)
             self.isScanning = false
             self.scanStage = .done
             self.scanFraction = 1
@@ -267,7 +280,11 @@ final class AppModel {
         guard isScanning else { return }
         scanStage = progress.stage
         scanFraction = max(scanFraction, progress.fraction)
-        if showsPartialResults, let partial = progress.partial { result = reconciled(partial) }
+        if let partial = progress.partial {
+            let seen = reconciled(partial)
+            scanLive.update(from: seen, total: progress.total)
+            if showsPartialResults { result = seen }
+        }
         liveActivity.progress(stage: .init(progress.stage), fraction: scanFraction, foundBytes: result.reclaimableBytes)
     }
 
@@ -559,4 +576,33 @@ final class AppModel {
 struct FreedDay: Codable, Hashable, Sendable {
     let day: String
     var bytes: Int64
+}
+
+/// What a running scan has found so far: how far it has read, the room found and each pile's count, with a
+/// few of the newest photos to show. Kept small, because it changes several times a second.
+struct ScanLive: Equatable {
+    var read = 0
+    var total = 0
+    var foundBytes: Int64 = 0
+    var pileCounts: [PileKind: Int] = [:]
+    /// The photo the scan last put in each pile, to show as it lands there.
+    var pileCovers: [PileKind: String] = [:]
+    /// The newest photos and videos read, for the moving rows.
+    var recentIds: [String] = []
+
+    mutating func update(from result: ScanResult, total: Int) {
+        read = result.orderedIds.count
+        self.total = max(total, read)
+        foundBytes = result.reclaimableBytes
+        for kind in PileKind.allCases {
+            let ids = result.piles[kind]?.itemIds ?? []
+            pileCounts[kind] = ids.count
+            pileCovers[kind] = ids.last
+        }
+        // Fill up to 30 and then keep them, so the rows don't reshuffle while they move. On a rescan the rows
+        // start with the last scan's newest photos, and a shorter partial list never replaces them.
+        if recentIds.count < 30, read > recentIds.count {
+            recentIds = Array(result.orderedIds.prefix(30))
+        }
+    }
 }

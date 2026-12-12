@@ -118,6 +118,8 @@ struct ScanProgress: Sendable {
     var stage: Stage
     var fraction: Double
     var partial: ScanResult?
+    /// How many photos and videos this scan covers, for "Reading 2,340 of 18,240".
+    var total: Int = 0
 }
 
 /// Reads the library, analyses it on the phone and builds the piles. Runs off the main thread.
@@ -183,7 +185,7 @@ struct ScanEngine {
                 lastUpdate = clock.now
                 Self.buildFastPiles(&result)
                 update(ScanProgress(stage: .reading, fraction: Self.readShare * Double(result.orderedIds.count) / Double(total),
-                                    partial: result))
+                                    partial: result, total: ordered.count))
             }
         }
         await cache.storeSizes(freshSizes)
@@ -192,7 +194,7 @@ struct ScanEngine {
         let all = result.orderedIds.compactMap { result.items[$0] }
         Self.buildFastPiles(&result)
         lastUpdate = clock.now
-        update(ScanProgress(stage: .analysing, fraction: Self.readShare, partial: result))
+        update(ScanProgress(stage: .analysing, fraction: Self.readShare, partial: result, total: ordered.count))
 
         // 2. Work out which items need a feature print: only those taken close in time to another.
         let photoCandidates = Self.neighbours(all.filter { $0.kind == .photo }, gap: Self.photoGapSec)
@@ -220,14 +222,14 @@ struct ScanEngine {
                 lastUpdate = clock.now
                 Self.buildQualityPiles(&result, analyses: analyses)
                 let share = Double(done) / Double(max(jobs.count, 1))
-                update(ScanProgress(stage: .analysing, fraction: Self.readShare + Self.analyseShare * share, partial: result))
+                update(ScanProgress(stage: .analysing, fraction: Self.readShare + Self.analyseShare * share, partial: result, total: ordered.count))
             }
         }
         if Task.isCancelled { return result }
         Self.buildQualityPiles(&result, analyses: analyses)
 
         // 4. Group look-alikes and bursts and pick the best shot in each.
-        update(ScanProgress(stage: .grouping, fraction: Self.readShare + Self.analyseShare, partial: result))
+        update(ScanProgress(stage: .grouping, fraction: Self.readShare + Self.analyseShare, partial: result, total: ordered.count))
         var groups: [SimilarGroup] = []
         var reasons = result.reasons
         let byId = result.items
@@ -246,7 +248,7 @@ struct ScanEngine {
         let keep = range.isAllTime ? Set(result.items.keys) : PhotoLibrary.allIds().union(result.items.keys)
         await cache.prune(keeping: keep)
         await cache.save()
-        update(ScanProgress(stage: .done, fraction: 1, partial: result))
+        update(ScanProgress(stage: .done, fraction: 1, partial: result, total: ordered.count))
         return result
     }
 

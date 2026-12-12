@@ -56,6 +56,7 @@ struct HomeView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The pushed screens on iPhone, and in narrow iPad windows (Slide Over, a third of Split View).
     @State private var path: [Route] = []
     /// The screens in the right-hand column when the window is wide enough for a sidebar.
@@ -76,6 +77,15 @@ struct HomeView: View {
     @Namespace private var zoom
     /// The deck the memories card opened, so only that one zooms out of the card.
     @State private var zoomedDeck: DeckSource?
+    /// The full-screen scan, while it's open.
+    @State private var theater: TheaterShow?
+
+    private struct TheaterShow: Identifiable {
+        let id = UUID()
+        let startedAt = Date()
+        let reclaimBefore: Int64
+        let firstScan: Bool
+    }
 
     private var collapsed: Bool { scrollY < -36 }
     /// Content has moved up under the clock and battery, so they need the frosted band behind them.
@@ -85,6 +95,15 @@ struct HomeView: View {
     var body: some View {
         Group {
             if wide { split } else { stack }
+        }
+        .overlay {
+            if let show = theater {
+                ScanTheater(startedAt: show.startedAt, reclaimBefore: show.reclaimBefore,
+                            firstScan: show.firstScan) { stopped in closeTheater(stopped: stopped) }
+                    .id(show.id)
+                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 1.05)))
+                    .zIndex(10)
+            }
         }
         .onChange(of: sizeClass) { _, newValue in
             // Keep the open screen when the window is resized across the compact and regular widths.
@@ -144,6 +163,8 @@ struct HomeView: View {
         .onChange(of: model.isScanning) { was, now in
             // A scan the person asked for: a light tap when it lands, a richer one if it found room.
             guard was, !now, waitingOnScan else { return }
+            // The full-screen scan is still showing and gives its own finish and haptic.
+            guard theater == nil else { waitingOnScan = false; return }
             waitingOnScan = false
             let found = model.reclaimable - reclaimBeforeScan
             showScanNote(found > 0 ? "Found \(Format.bytes(found)) more" : "Up to date")
@@ -163,14 +184,43 @@ struct HomeView: View {
         }
     }
 
-    /// Scans again now, from the Scan button or a pull to refresh.
-    private func scanNow() {
-        guard !model.isScanning else { return }
+    /// Scans again now and shows it full screen, from the Scan button, Command-R, a widget or Siri.
+    private func scanNow() { startScan(fullScreen: true) }
+
+    /// Scans again now. A pull to refresh keeps the scan in place on the home screen; everything else opens the
+    /// full-screen scan. If a scan is already running, the Scan button opens that one instead of starting another.
+    private func startScan(fullScreen: Bool) {
+        if model.isScanning {
+            if fullScreen, theater == nil {
+                Haptics.tick()
+                waitingOnScan = true
+                openTheater(reclaimBefore: model.showsPartialResults ? 0 : model.reclaimable)
+            }
+            return
+        }
         Haptics.tick()
         withAnimation(.easeOut(duration: 0.2)) { scanNote = nil }
         reclaimBeforeScan = model.reclaimable
         waitingOnScan = true
         model.scan(force: true)
+        // No scan started (no photo access): nothing to show.
+        if fullScreen, model.isScanning { openTheater(reclaimBefore: reclaimBeforeScan) }
+    }
+
+    private func openTheater(reclaimBefore: Int64) {
+        let show = TheaterShow(reclaimBefore: reclaimBefore, firstScan: model.showsPartialResults)
+        withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .spring(response: 0.45, dampingFraction: 0.88)) {
+            theater = show
+        }
+    }
+
+    /// The full-screen scan closed: when it finished it has already said what it found, so the home screen
+    /// stays quiet. When it was only hidden, the note under the header still comes when the scan ends.
+    private func closeTheater(stopped: Bool) {
+        if stopped || !model.isScanning { waitingOnScan = false }
+        withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .spring(response: 0.5, dampingFraction: 0.9)) {
+            theater = nil
+        }
     }
 
     @ViewBuilder private func destination(_ route: Route) -> some View {
@@ -267,7 +317,7 @@ struct HomeView: View {
                 if #unavailable(iOS 18.0) { scrollY = value }
             }
             .readsScrollOffset { scrollY = $0 }
-            .refreshable { scanNow() }
+            .refreshable { startScan(fullScreen: false) }
     }
 
     private var year: Int { Calendar.current.component(.year, from: Date()) }
@@ -613,7 +663,8 @@ private struct HeroSummary: View {
         }
     }
 
-    /// Two facts under a hairline: the device's free space, and the room Roomy has made so far.
+    /// The device's free space under a hairline. The room Roomy has made in all lives in Settings and the
+    /// storage view.
     private var storageLine: some View {
         VStack(spacing: Spacing.s) {
             HStack(spacing: Spacing.s) {
@@ -627,15 +678,6 @@ private struct HeroSummary: View {
                     .foregroundStyle(Color.roomyTertiary)
                     .accessibilityHidden(true)
             }
-            if model.totalFreed > 0 {
-                HStack(spacing: Spacing.s) {
-                    Text("Freed with Roomy").foregroundStyle(Color.roomyMuted)
-                    Spacer()
-                    SizeText(bytes: model.totalFreed, font: .footnote.weight(.semibold).monospacedDigit())
-                        .foregroundStyle(Color.roomyLink)
-                }
-                .transition(.opacity.combined(with: .move(edge: .top)))
-            }
         }
         .font(.footnote)
         .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
@@ -643,7 +685,6 @@ private struct HeroSummary: View {
         .padding(.top, Spacing.s)
         .overlay(alignment: .top) { Rectangle().fill(Color.roomyLine).frame(height: Spacing.hairline) }
         .contentShape(Rectangle())
-        .animation(.roomySpring, value: model.totalFreed > 0)
         .animation(.roomySpring, value: model.storage.available)
     }
 

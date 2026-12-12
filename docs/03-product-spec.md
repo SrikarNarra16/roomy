@@ -10,7 +10,14 @@ with room made + Recap card.
 2. **Home**: storage ring showing free space ("26% free": free in mint, what Roomy can free in pale mint beside
    it, used in a neutral grey), photo library size, reclaimable; a memories card under the storage rows (today
    in past years, else this week in past years, else this month in an earlier year, else the latest earlier
-   month); smart piles with counts and sizes, daily deck, streak.
+   month); smart piles with counts and sizes, daily deck, streak. The storage rows show only the device's
+   free space; the total Roomy has freed lives in Settings ("Room made with Roomy") and the storage view.
+   The Scan button (and Command-R, the widget and Siri) opens a full-screen scan: the newest photos stream
+   past under a mint beam, the ring fills with the real scan progress while the room found counts up, and six
+   pile tiles fill with a light tap as photos land in them. It ends with a ripple and what it found ("2.1 GB
+   more than before" or "Up to date"), then returns home. A quick rescan holds for 0.8 s after the scan
+   ends, a long one 1.6 s; nothing waits on a timer. Hide keeps the scan going on home; Stop ends it.
+   Reduce Motion keeps the rows still and fades instead. A pull to refresh keeps the scan on the home screen.
 3. **Smart piles** (on-device):
    - Similar & duplicates (feature-print clustering) with best-shot auto-pick (aesthetics + sharpness + faces open).
    - Blurry & accidental (low sharpness, pocket shots, very dark).
