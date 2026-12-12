@@ -19,6 +19,10 @@ struct StorageSheet: View {
     @State private var figures = LibraryFigures()
     /// Opens at full height; it can still be pulled down to half.
     @State private var detent = PresentationDetent.large
+    /// The sheet's width. On iPad it's wide enough for two columns.
+    @State private var width: CGFloat = 0
+
+    private var twoColumns: Bool { width >= 720 }
 
     init(open: @escaping (Route) -> Void) {
         self.open = open
@@ -27,26 +31,40 @@ struct StorageSheet: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: Spacing.l) {
-                    DeviceOverview(figures: figures, revealed: revealed, open: openRoute)
-                    if figures.itemCount > 0 {
-                        LibraryKinds(figures: figures, revealed: revealed, caption: libraryCaption)
+                Group {
+                    if twoColumns {
+                        // iPad: the device and what Roomy can free on the left, the library on the right.
+                        HStack(alignment: .top, spacing: Spacing.l) {
+                            VStack(alignment: .leading, spacing: Spacing.l) {
+                                DeviceOverview(figures: figures, revealed: revealed, open: openRoute)
+                                RoomyCanFree(open: openRoute)
+                                FreedHistory(revealed: revealed)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .top)
+                            VStack(alignment: .leading, spacing: Spacing.l) {
+                                library
+                                notes
+                            }
+                            .frame(maxWidth: .infinity, alignment: .top)
+                        }
+                    } else {
+                        VStack(alignment: .leading, spacing: Spacing.l) {
+                            DeviceOverview(figures: figures, revealed: revealed, open: openRoute)
+                            library
+                            RoomyCanFree(open: openRoute)
+                            FreedHistory(revealed: revealed)
+                            notes
+                        }
                     }
-                    if figures.years.count > 1 {
-                        LibraryYears(figures: figures, revealed: revealed)
-                    }
-                    RoomyCanFree(open: openRoute)
-                    FreedHistory(revealed: revealed)
-                    StorageNote(systemImage: "icloud",
-                                text: "iOS doesn't tell apps which photos are only in iCloud. Sizes here are the full originals, so with Optimize \(Device.name) Storage on, your \(Device.name) may hold less than this.")
-                    StorageNote(systemImage: "lock",
-                                text: "Other apps' sizes are private to iOS, so they're counted together. Settings, General, \(Device.name) Storage lists each app.")
                 }
-                .padding(.horizontal, Spacing.m)
+                .frame(maxWidth: 1100)
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, twoColumns ? Spacing.l : Spacing.m)
                 .padding(.top, Spacing.s)
                 .padding(.bottom, Spacing.xl)
             }
             .scrollIndicators(.hidden)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             .background(Color.roomyCanvas)
             .navigationTitle("Storage")
             .navigationBarTitleDisplayMode(.inline)
@@ -60,6 +78,7 @@ struct StorageSheet: View {
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(28)
         .presentationBackground(Color.roomyCanvas)
+        .pageSizedOnPad()
         .task(id: model.result.orderedIds.count) {
             figures = LibraryFigures(result: model.result)
         }
@@ -73,6 +92,22 @@ struct StorageSheet: View {
             withAnimation(.spring(response: 0.9, dampingFraction: 0.86)) { revealed = true }
             Haptics.snap()
         }
+    }
+
+    @ViewBuilder private var library: some View {
+        if figures.itemCount > 0 {
+            LibraryKinds(figures: figures, revealed: revealed, caption: libraryCaption)
+        }
+        if figures.years.count > 1 {
+            LibraryYears(figures: figures, revealed: revealed)
+        }
+    }
+
+    @ViewBuilder private var notes: some View {
+        StorageNote(systemImage: "icloud",
+                    text: "iOS doesn't tell apps which photos are only in iCloud. Sizes here are the full originals, so with Optimize \(Device.name) Storage on, your \(Device.name) may hold less than this.")
+        StorageNote(systemImage: "lock",
+                    text: "Other apps' sizes are private to iOS, so they're counted together. Settings, General, \(Device.name) Storage lists each app.")
     }
 
     private var libraryCaption: String {

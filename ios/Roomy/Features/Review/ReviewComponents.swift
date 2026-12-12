@@ -135,6 +135,8 @@ struct SelectableThumb: View {
             }
             .scaleEffect(selected && !dimUnselected ? 0.96 : 1)
             .animation(.roomySnappy, value: selected)
+            .contentShape(.hoverEffect, RoundedRectangle(cornerRadius: Spacing.thumbCorner, style: .continuous))
+            .hoverEffect(.lift)
             .contentShape(Rectangle())
             .onTapGesture { Haptics.tick(); onTap() }
             .onLongPressGesture { Haptics.press(); onPreview() }
@@ -235,6 +237,8 @@ struct ConfirmBar: View {
             }
             PillButton(title: title, kind: count == 0 ? .neutral : .destructive, action: action)
                 .disabled(count == 0 || busy)
+                // Command-Delete on an iPad keyboard, like deleting in Photos and Files.
+                .keyboardShortcut(.delete, modifiers: .command)
                 .overlay { if busy { ProgressView().tint(.white) } }
         }
         .readableWidth()

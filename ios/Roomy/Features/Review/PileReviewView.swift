@@ -45,6 +45,7 @@ struct PileReviewView: View {
                     }
                 }
                 .disabled(pageIds.isEmpty)
+                .keyboardShortcut("a", modifiers: .command)
             }
         }
         .safeAreaInset(edge: .bottom) { bottomBar }

@@ -49,6 +49,16 @@ struct PhotoGrid<Content: View>: View {
 }
 
 extension View {
+    /// On iPad, shows a sheet as a large page instead of the small form sheet, so wide content like the
+    /// storage view has room. iPhone sheets don't change. Before iOS 18 the system size stays.
+    @ViewBuilder func pageSizedOnPad() -> some View {
+        if #available(iOS 18.0, *) {
+            presentationSizing(.page)
+        } else {
+            self
+        }
+    }
+
     /// Centres the view and stops it growing past `maxWidth`.
     func readableWidth(_ maxWidth: CGFloat = Layout.readableWidth) -> some View {
         frame(maxWidth: maxWidth).frame(maxWidth: .infinity)

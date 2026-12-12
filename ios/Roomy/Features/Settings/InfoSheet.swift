@@ -151,6 +151,8 @@ struct InfoSheet: View {
                 .padding(.horizontal, Spacing.l)
                 .padding(.top, Spacing.s)
                 .padding(.bottom, Spacing.xl)
+                // Long lines are hard to read on a wide iPad, so the text stops at a book-like width.
+                .readableWidth()
             }
             .scrollIndicators(.hidden)
             .background(Color.roomyCanvas)

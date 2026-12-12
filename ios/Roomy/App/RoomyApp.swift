@@ -25,6 +25,7 @@ struct RoomyApp: App {
                     model.becameActive()
                 }
         }
+        .commands { RoomyCommands() }
     }
 }
 

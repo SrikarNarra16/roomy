@@ -138,6 +138,8 @@ struct PressableStyle: ButtonStyle {
             .onChange(of: configuration.isPressed) { _, pressed in
                 if pressed && haptic { Haptics.press() }
             }
+            // iPad pointer and trackpad: a soft highlight under the pointer, like system buttons.
+            .hoverEffect(.highlight)
     }
 }
 
@@ -416,8 +418,10 @@ struct SheetCloseButton: View {
                 Image(systemName: "xmark")
             }
             .accessibilityLabel("Close")
+            .keyboardShortcut(.cancelAction)
         } else {
             CircleIconButton(systemImage: "xmark", label: "Close", size: 30, action: action)
+                .keyboardShortcut(.cancelAction)
         }
     }
 }

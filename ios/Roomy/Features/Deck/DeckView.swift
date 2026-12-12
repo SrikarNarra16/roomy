@@ -225,11 +225,16 @@ struct DeckView: View {
 
     private var controls: some View {
         HStack(spacing: Spacing.l) {
+            // With a keyboard: left arrow deletes, right arrow keeps, up arrow favourites, Command-Z undoes.
             RoundButton(icon: "arrow.uturn.backward", tint: .roomyMuted, size: 48, label: "Undo") { undo() }
                 .disabled(history.isEmpty)
+                .keyboardShortcut("z", modifiers: .command)
             RoundButton(icon: "xmark", tint: .roomyInk, size: 64, label: "Delete") { decide(.delete) }
+                .keyboardShortcut(.leftArrow, modifiers: [])
             RoundButton(icon: "heart", tint: .roomyInk, size: 48, label: "Favourite") { decide(.favorite) }
+                .keyboardShortcut(.upArrow, modifiers: [])
             RoundButton(icon: "checkmark", tint: .roomyOnButton, size: 64, filled: true, label: "Keep") { decide(.keep) }
+                .keyboardShortcut(.rightArrow, modifiers: [])
         }
         .disabled(index >= queue.count)
         .opacity(index >= queue.count ? 0.4 : 1)

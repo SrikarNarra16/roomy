@@ -94,6 +94,11 @@ struct HomeView: View {
         .sheet(isPresented: $showPaywall) { PaywallView() }
         .sheet(isPresented: $showRange) { ScanRangeSheet(current: model.scanRange) }
         .sheet(isPresented: $showStorage) { StorageSheet { show($0) } }
+        .focusedSceneValue(\.homeActions, HomeActions(
+            scan: scanNow,
+            settings: { showSettings = true },
+            storage: { if model.storage.total > 0 { showStorage = true } },
+            open: { route in showSettings = false; showStorage = false; show(route) }))
         .task { model.scan() }
     }
 
