@@ -136,6 +136,8 @@
         const arcs = seg.map(([c, , g]) => { const len = g / 128 * 100; const a = `<circle cx="60" cy="60" r="50" pathLength="100" style="stroke:var(${c})" stroke-dasharray="${Math.max(len - 1.2, .6).toFixed(2)} 100" stroke-dashoffset="${(-at).toFixed(2)}"/>`; at += len; return a }).join('');
         return `<div class="pvbox"><div class="stpv"><div class="dn"><svg viewBox="0 0 120 120" aria-hidden="true">${arcs}</svg><span><b>83%</b>used</span></div><ul>${seg.map(([c, n, g]) => `<li><i style="background:var(${c})"></i>${n}<em>${g < 10 ? g.toFixed(1) : Math.round(g)} GB</em></li>`).join('')}</ul></div><p class="pvcap">A sample 128 GB iPhone. In the app, tap a part to see what is in it.</p></div>`;
       } },
+      { k: 'live', n: 'Scan progress on the Lock Screen', d: 'A longer scan shows in the Dynamic Island and on the Lock Screen, with how much room it has found so far. When it ends, tap Review.', v: () =>
+        `<div class="pvbox"><div class="isl"><div class="pill"><span class="lr"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" pathLength="100"/><circle class="f" cx="10" cy="10" r="8" pathLength="100" stroke-dasharray="62 100"/></svg></span><span class="pc">62%</span></div><div class="lscard"><div class="tx"><span class="k">Roomy</span><b>Scanning your photos</b><span class="c">Finding look-alikes · 2.4 GB found so far</span></div><span class="lr big"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" pathLength="100"/><circle class="f" cx="10" cy="10" r="8" pathLength="100" stroke-dasharray="62 100"/></svg><em>62%</em></span></div></div></div>` },
       { k: 'time', n: 'Time Machine', d: 'Swipe through any month or year, not only today.', v: () =>
         `<div class="pvbox"><div class="months">${monthsShort.map((m, i) => `<span class="${i === 6 ? 'on' : ''}">${m}<small>${monthCounts[i]}</small></span>`).join('')}</div><p class="pvcap">Pick a month and swipe through it.</p></div>` },
       { k: 'wrapped', n: 'Your year, wrapped', d: 'A short recap of your year in photos, ready to look back on or share.', v: () =>
@@ -146,17 +148,17 @@
         `<div class="rangebox">${['Last month', 'Last 3 months', 'Last year', 'All time'].map((t, i) => `<div><span>${t}</span>${i === 3 ? icon('check') : ''}</div>`).join('')}</div>` },
       { k: 'keep', n: 'Keep forever', d: 'Hold a photo, tap the pin, and Roomy never suggests it again.', v: () =>
         `<div class="pvbox"><div class="pinrow">${['sunset:5', 'portrait:3', 'flowers:8'].map((x, i) => { const [k, s] = x.split(':'); return `<span class="p">${scene(k, +s)}${i === 1 ? `<span class="badge best">${icon('pin')}Kept</span>` : ''}</span>` }).join('')}</div><p class="pvcap">Favourites and hidden photos are never suggested either.</p></div>` },
-      { k: 'widgets', n: 'Widgets', d: 'See the room you can make, your streak and On this day on your Home Screen.', v: () =>
-        `<div class="wstack"><div class="wdg med"><div class="left">${icon('door', 'ic')}<span class="cap">You can make</span><span class="big">6.3 GB</span><span class="cap">of room</span><span class="sk">${icon('flamef')}12 day streak</span></div><div class="piles">${[['similar', 'Look-alikes', '214 · 1.6 GB'], ['video', 'Big videos', '23 · save 3.0 GB'], ['phone', 'Screenshots', '486 · 702 MB']].map(([i, t, s]) => `<div class="pr"><span class="q">${icon(i)}</span><span><b>${t}</b><span>${s}</span></span></div>`).join('')}</div></div></div>` },
+      { k: 'widgets', n: 'Widgets', d: 'See the room you can make and On this day on your Home Screen. Tap Scan to start a scan, or tap a pile to open it. Nothing is ever deleted from a widget.', v: () =>
+        `<div class="wstack"><div class="wdg med"><div class="left"><span class="wscan">${icon('scan')}</span>${icon('door', 'ic')}<span class="cap">You can make</span><span class="big">6.3 GB</span><span class="cap">of room</span><span class="sk">${icon('flamef')}12 day streak</span></div><div class="piles">${[['similar', 'Look-alikes', '214 · 1.6 GB'], ['video', 'Big videos', '23 · save 3.0 GB'], ['phone', 'Screenshots', '486 · 702 MB']].map(([i, t, s]) => `<div class="pr"><span class="q">${icon(i)}</span><span><b>${t}</b><span>${s}</span></span></div>`).join('')}</div></div></div>` },
       { k: 'icons', n: 'Two app icons', d: 'Pick the new icon or the Classic one in Settings.', v: () =>
         `<div class="iconpick">${[['logo', 'Roomy', true], ['logo-classic', 'Classic', false]].map(([id, name, on]) => `<div class="${on ? 'on' : ''}">${icon(id, 'ai')}<span>${name}</span>${on ? icon('checkc', 'pick') : '<i class="pick"></i>'}</div>`).join('')}</div>` },
       { k: 'siri', n: 'Siri and Shortcuts', d: 'Ask Siri, or add a Roomy step to your own shortcuts.', v: () =>
         `<div class="siri"><div class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><span class="bub">Clean my screenshots in Roomy</span><span class="bub alt">Roomy found 61 old screenshots. Opening them now.</span></div>` },
       { k: 'cloud', n: 'iCloud plan check', d: 'After a clean-up, Roomy tells you when your photos fit a smaller iCloud plan.', v: () =>
         `<div class="cloudcard"><span class="icon-tile">${icon('cloud')}</span><p>Your photos now fit in 50 GB. You were on track for 200 GB.</p></div>` },
-      { k: 'ipad', n: 'iPad', d: 'Roomy works on iPad too, with more room to see your photos.', v: () =>
+      { k: 'ipad', n: 'Built for iPad', d: 'A sidebar, wide photo grids and a two-column storage view, with keyboard shortcuts and the menu bar: Command-R scans, Command-I opens Storage, and arrow keys work the swipe deck.', v: () =>
         `<div class="ipad"><div class="s"><div><i class="m" style="width:60%"></i><i></i><i style="width:80%"></i><i class="m" style="width:50%"></i><i></i></div><div><div class="g">${Array.from({ length: 16 }, (_, i) => `<span>${scene(['sunset', 'beach', 'forest', 'city', 'food', 'mountains', 'flowers', 'coffee'][i % 8], i + 3)}</span>`).join('')}</div></div></div></div>` },
-      { k: 'family', n: 'Family Sharing', d: 'Share Pro with up to 5 family members on the yearly or lifetime plan.', v: () =>
+      { k: 'family', n: 'Family plan', d: 'One Family plan covers you and up to 5 others in your Family Sharing group, yearly or for life.', v: () =>
         `<div class="pvbox"><div class="fam">${['A', 'R', 'M', 'S', 'K', 'P'].map(c => `<span>${c}</span>`).join('')}</div><p class="pvcap">You and up to 5 family members.</p></div>` },
     ];
     idx.innerHTML = features.map((f, i) => `<li><button type="button" id="ft-${f.k}" aria-expanded="false" aria-controls="fp-${f.k}">
@@ -199,19 +201,23 @@
   const plansEl = $('#plans'), seg = $('#region'), cta = $('#plan-cta'), renew = $('#renew');
   if (plansEl && seg) {
     const prices = {
-      in: { m: '₹99', y: '₹499', l: '₹999', ym: 'About ₹42 a month. Save 58%.', offer: '₹299 for your first year',
-        yCta: 'Get the launch price', yNote: '₹299 for your first year, then ₹499 a year. Renews automatically until you cancel.' },
-      us: { m: '$4.99', y: '$19.99', l: '$39.99', ym: 'About $1.67 a month. Save 67%.', offer: '7-day free trial',
-        yCta: 'Start free trial', yNote: '7 days free, then $19.99 a year. Renews automatically until you cancel.' },
+      in: { m: '₹99', y: '₹499', l: '₹999', fy: '₹799', fl: '₹1,799', ym: 'About ₹42 a month. Save 58%.', fym: 'About ₹67 a month for everyone.' },
+      us: { m: '$4.99', y: '$19.99', l: '$39.99', fy: '$29.99', fl: '$59.99', ym: 'About $1.67 a month. Save 67%.', fym: 'About $2.50 a month for everyone.' },
     };
-    let region = 'us', plan = 'y';
+    const who = $('#who');
+    let region = 'us', plan = 'y', forWho = 'me';
+    const rowsFor = p => forWho === 'me' ? [
+      { id: 'y', name: 'Yearly', tag: 'Best value', dt: `${p.ym} 7-day free trial.`, pr: p.y },
+      { id: 'm', name: 'Monthly', dt: 'Cancel anytime.', pr: p.m },
+      { id: 'l', name: 'Lifetime', dt: 'Pay once.', pr: p.l },
+    ] : [
+      { id: 'y', name: 'Family yearly', tag: 'Up to 6', dt: `${p.fym} 7-day free trial.`, pr: p.fy },
+      { id: 'l', name: 'Family lifetime', dt: 'Pay once, for up to 6 people.', pr: p.fl },
+    ];
     const render = () => {
       const p = prices[region];
-      const rows = [
-        { id: 'y', name: 'Yearly', tag: 'Best value', dt: `${p.ym} ${p.offer}.`, pr: p.y },
-        { id: 'm', name: 'Monthly', dt: 'Cancel anytime.', pr: p.m },
-        { id: 'l', name: 'Lifetime', dt: 'Pay once. Includes Family Sharing.', pr: p.l },
-      ];
+      const rows = rowsFor(p);
+      if (!rows.some(r => r.id === plan)) plan = 'y';
       plansEl.innerHTML = rows.map(r => `<button type="button" class="plan" role="radio" aria-checked="${r.id === plan}" data-p="${r.id}" tabindex="${r.id === plan ? 0 : -1}">
           <span class="radio">${icon('check')}</span>
           <span class="tx"><span class="nm">${r.name}${r.tag ? `<span class="tag">${r.tag}</span>` : ''}</span><span class="dt">${r.dt}</span></span>
@@ -220,9 +226,11 @@
       words();
     };
     const words = () => {
-      const p = prices[region];
-      cta.textContent = plan === 'y' ? p.yCta : plan === 'm' ? 'Subscribe' : 'Buy once';
-      renew.textContent = plan === 'y' ? p.yNote : plan === 'm' ? `${p.m} a month. Renews automatically until you cancel.` : `One payment of ${p.l}. No subscription.`;
+      const p = prices[region], fam = forWho === 'family';
+      cta.textContent = plan === 'y' ? 'Start free trial' : plan === 'm' ? 'Subscribe' : 'Buy once';
+      renew.textContent = plan === 'y' ? `7 days free, then ${fam ? p.fy : p.y} a year${fam ? ' for up to 6 people' : ''}. Renews automatically until you cancel.`
+        : plan === 'm' ? `${p.m} a month. Renews automatically until you cancel.`
+          : `One payment of ${fam ? p.fl : p.l}${fam ? ' for up to 6 people' : ''}. No subscription.`;
     };
     const setPlan = (id, focus) => {
       plan = id;
@@ -236,11 +244,19 @@
     };
     plansEl.addEventListener('click', e => { const b = e.target.closest('.plan'); if (b) setPlan(b.dataset.p) });
     plansEl.addEventListener('keydown', e => {
-      const order = ['y', 'm', 'l'];
+      const order = rowsFor(prices[region]).map(r => r.id);
       const d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
       if (!d) return;
       e.preventDefault();
-      setPlan(order[(order.indexOf(plan) + d + 3) % 3], true);
+      setPlan(order[(order.indexOf(plan) + d + order.length) % order.length], true);
+    });
+    who?.addEventListener('click', e => {
+      const b = e.target.closest('button');
+      if (!b || b.dataset.w === forWho) return;
+      forWho = b.dataset.w;
+      who.dataset.i = forWho === 'family' ? 1 : 0;
+      $$('button', who).forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+      render();
     });
     const pick = r => {
       region = r;

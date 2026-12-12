@@ -86,10 +86,11 @@ Everything moving on the page respects the visitor's "reduce motion" setting.
 Prices live in the `prices` object in the pricing part of `assets/site.js` (India and US). The page
 picks India for visitors in the Asia/Kolkata time zone or with an `-IN` language
 setting, and US otherwise; visitors can switch. Keep these in step with App Store
-Connect. Note that App Store Connect allows one introductory offer per
-subscription per country, so the India yearly plan can have the ₹299 first-year
-price or the 7-day free trial, not both. The page currently shows the ₹299 offer
-for India and the free trial for the US.
+Connect. The plans, locked on 12 Dec 2026: Pro for one person (monthly, yearly,
+lifetime) and a separate Family plan for up to 6 people (yearly, lifetime), with
+a 7-day free trial on both yearly plans in every country. Scanning and the first
+1 GB of clearing are free. App Store Connect allows one introductory offer per
+subscription per country, so the trial is the only offer.
 
 ## Shared header, footer and icons
 

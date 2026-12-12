@@ -948,3 +948,33 @@ footer { border-top: .5px solid var(--line); padding-block: 40px 48px; font-size
 .stpv li { display: flex; align-items: center; gap: 8px; white-space: nowrap }
 .stpv li i { width: 9px; height: 9px; border-radius: 3px }
 .stpv li em { font-style: normal; color: var(--muted); margin-left: auto; padding-left: 12px; font-variant-numeric: tabular-nums }
+
+/* Just me or Family, in the paywall */
+.paywall .seg.who { display: grid; width: 100%; margin: 2px 0 14px }
+.paywall .seg.who .knob { width: calc(50% - 3px) }
+
+/* Widget Scan button */
+.wdg .left { position: relative }
+.wdg .wscan { position: absolute; top: -2px; right: 0; width: 26px; height: 26px; border-radius: 50%; background: var(--surface2); display: grid; place-items: center; color: var(--ink) }
+.wdg .wscan svg { width: 13px; height: 13px }
+
+/* Live Activity preview: Dynamic Island and Lock Screen card */
+.isl { display: grid; gap: 18px; justify-items: center; width: min(100%, 340px); margin-inline: auto }
+.isl .pill { width: 196px; height: 37px; border-radius: 99px; background: #000; color: #fff; display: flex; align-items: center; justify-content: space-between; padding: 0 12px 0 10px; box-shadow: 0 0 0 1px var(--line) }
+.isl .lr svg { display: block; width: 20px; height: 20px; transform: rotate(-90deg) }
+.isl .lr circle { fill: none; stroke: rgba(255, 255, 255, .18); stroke-width: 3; stroke-linecap: round }
+.isl .lr circle.f { stroke: var(--mint) }
+.isl .pc { font: 600 14px/1 var(--text); color: var(--mint); font-variant-numeric: tabular-nums }
+.isl .lscard { width: 100%; display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 22px; background: var(--surface); box-shadow: var(--shadow); text-align: left }
+.preview .isl .lscard { background: var(--canvas) }
+.isl .tx { flex: 1; min-width: 0; display: grid; gap: 2px }
+.isl .k { font: 600 13px/16px var(--serif); color: var(--muted) }
+.isl .tx b { font: 600 16px/21px var(--text); color: var(--ink) }
+.isl .c { font: 400 12px/16px var(--text); color: var(--muted); font-variant-numeric: tabular-nums }
+.isl .lr.big { position: relative; width: 46px; height: 46px; flex: none }
+.isl .lr.big svg { width: 46px; height: 46px }
+.isl .lr.big circle { stroke: var(--surface2); stroke-width: 2.6 }
+.isl .lr.big circle.f { stroke: var(--mint) }
+.isl .lr.big em { position: absolute; inset: 0; display: grid; place-items: center; font: 600 11px/1 var(--text); font-style: normal; color: var(--ink) }
+.plan .nm { flex-wrap: wrap; row-gap: 4px }
+.plan .tag { white-space: nowrap }
