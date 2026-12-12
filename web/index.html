@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Roomy: the honest photo cleaner for iPhone and iPad</title>
-<meta name="claude:search" content="The landing page for Roomy, a photo and storage cleaner for iPhone and iPad that works entirely on the device. A working replica of the app sits in a phone beside the story: it scans a sample library, opens each pile, lets visitors swipe the On this day deck and walks through a safe delete. Then a privacy section with the App Store privacy label, a features index with live previews, an in-app style paywall with India and US prices, and the FAQ. Mint and grey, Apple-style, with spring animations.">
+<meta name="claude:search" content="The landing page for Roomy, a photo and storage cleaner for iPhone and iPad that works entirely on the device. A working replica of the app sits in a phone beside the story: it scans a sample library, opens each pile, lets visitors swipe the On this day deck and walks through a safe delete. Then a privacy section with the App Store privacy label, a features index with live previews, an in-app style paywall with India and US prices, and the FAQ. Quiet, Apple-style design in light and dark, with spring animations.">
 <meta name="description" content="Roomy finds look-alikes, blurry shots, old screenshots and big videos on your iPhone and iPad, and keeps the best of each. Everything happens on your device. No accounts, no uploads, no tracking.">
-<meta name="theme-color" content="#F2F4F5" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0A0C0E" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#F6F6F3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0B0B0C" media="(prefers-color-scheme: dark)">
 <meta property="og:title" content="Roomy: make room for new memories">
 <meta property="og:description" content="The honest photo cleaner for iPhone and iPad. Everything happens on your device.">
 <meta property="og:type" content="website">
@@ -16,7 +16,7 @@
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="assets/icon-180.png">
 <link rel="stylesheet" href="assets/site.css">
-<script>document.documentElement.classList.add('js')</script>
+<script>(function(d){d.classList.add('js');try{var t=localStorage.getItem('roomy-theme');if(t==='light'||t==='dark')d.dataset.theme=t}catch(e){}})(document.documentElement)</script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
@@ -31,6 +31,8 @@
     <symbol id="i-lockf" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10.5" rx="2.5" fill="currentColor"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" fill="none" stroke="currentColor" stroke-width="2.2"/></symbol>
     <symbol id="i-trashf" viewBox="0 0 24 24"><path d="M9 3.5h6l.8 1.8H20v2H4v-2h4.2z" fill="currentColor"/><path d="M5.5 8.5h13l-1 11a2 2 0 0 1-2 1.8h-7a2 2 0 0 1-2-1.8z" fill="currentColor"/></symbol>
     <symbol id="i-door" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21h16M6 21V4.5A1.5 1.5 0 0 1 7.5 3h9A1.5 1.5 0 0 1 18 4.5V21"/><path d="M6 3.5 14 6v15l-8-1.6"/><circle cx="11.5" cy="12.5" r=".6" fill="currentColor"/></g></symbol>
+    <symbol id="i-plusc" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></g></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M20 14.2A8 8 0 0 1 9.8 4a8 8 0 1 0 10.2 10.2Z"/></symbol>
     <symbol id="i-sun" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></g></symbol>
     <symbol id="i-mic" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></g></symbol>
   </defs>
@@ -93,6 +95,7 @@
       <a href="support.html">Support</a>
     </nav>
     <div class="actions">
+      <button class="circle theme-btn" type="button" data-theme-toggle aria-label="Use dark theme"><svg class="to-dark" aria-hidden="true"><use href="#i-moon"/></svg><svg class="to-light" aria-hidden="true"><use href="#i-sun"/></svg></button>
       <button class="btn btn-primary btn-sm store-cta" type="button" data-store>Coming soon</button>
       <button class="circle menu-btn" type="button" aria-label="Menu" aria-expanded="false" aria-controls="sheet"><svg aria-hidden="true"><use href="#i-menu"/></svg></button>
     </div>
@@ -114,7 +117,7 @@
   <section class="tour" id="tour" aria-labelledby="hero-title">
     <div class="wrap tour-grid">
       <div class="hero-copy" data-chapter="home">
-        <p class="pill" data-load style="--i:0"><span class="dot" aria-hidden="true"></span>Coming soon to iPhone and iPad</p>
+        <p class="kicker" data-load style="--i:0">For iPhone and iPad <span aria-hidden="true">·</span> Coming soon</p>
         <h1 id="hero-title"><span class="w" style="--w:0">Make</span> <span class="w" style="--w:1"><em>room</em></span> <span class="w" style="--w:2">for</span> <span class="w" style="--w:3">new</span> <span class="w" style="--w:4">memories.</span></h1>
         <p class="lede" data-load style="--i:2">Roomy finds look-alikes, blurry shots, old screenshots and big videos, keeps the best of each, and clears the rest in a few taps. It all happens on your iPhone, and nothing is deleted until you say so.</p>
         <div class="cta" data-load style="--i:3">
@@ -129,9 +132,6 @@
 
       <div class="stage" aria-label="Roomy app preview">
         <div class="stage-inner">
-          <div class="halo" aria-hidden="true">
-            <svg viewBox="0 0 100 100"><circle class="track" cx="50" cy="50" r="48" pathLength="100" stroke-width=".3"/><circle class="used" cx="50" cy="50" r="48" pathLength="100" stroke-width=".6" stroke-dasharray="0 100"/><circle class="room" cx="50" cy="50" r="48" pathLength="100" stroke-width=".6" stroke-dasharray="0 100"/></svg>
-          </div>
           <div class="device-wrap">
             <div class="device">
               <div class="ios" id="ios" role="region" aria-roledescription="app preview" aria-label="Interactive preview of the Roomy app with a sample library. Tap the piles, swipe the photos and use the back button.">
@@ -146,67 +146,57 @@
                 <div class="island" aria-hidden="true"></div>
                 <div class="views" id="views">
                   <section class="view" data-view="home" aria-label="Home">
-                    <div class="compact-bar" aria-hidden="true"><span class="t-head">Roomy</span><span class="i-circle"><svg aria-hidden="true"><use href="#i-gear"/></svg></span></div>
+                    <div class="compact-bar" aria-hidden="true"><span class="wm">Roomy</span><span class="i-circle sm"><svg aria-hidden="true"><use href="#i-gear"/></svg></span></div>
                     <div class="scroll">
                       <div class="col">
                         <div class="home-head">
                           <svg class="mark" aria-hidden="true"><use href="#i-mark"/></svg>
-                          <span class="t-title2">Roomy</span>
+                          <span class="wm">Roomy</span>
                           <span class="sp"></span>
-                          <span class="streak" aria-label="12 day streak"><svg aria-hidden="true"><use href="#i-flamef"/></svg>12</span>
+                          <span class="streak" aria-label="12 day streak"><svg aria-hidden="true"><use href="#i-flame"/></svg>12</span>
                           <button class="i-circle press" type="button" aria-label="Settings" data-noop><svg aria-hidden="true"><use href="#i-gear"/></svg></button>
                         </div>
 
-                        <div class="i-card hero-card" id="hero-card">
+                        <div class="hero-sum" id="hero-card">
                           <div class="row">
-                            <div class="ring" aria-hidden="true">
-                              <svg viewBox="0 0 96 96"><circle class="tr" cx="48" cy="48" r="42" pathLength="100"/><circle class="u" cx="48" cy="48" r="42" pathLength="100" stroke-dasharray="78 100"/><circle class="rc" cx="48" cy="48" r="42" pathLength="100" stroke-dasharray="5 100" stroke-dashoffset="-78"/></svg>
-                              <div class="sweep"></div>
-                              <div class="mid"><span class="pct" id="pct">83%</span><span class="t-cap c-muted">full</span></div>
-                            </div>
                             <div class="words">
-                              <span class="t-sub c-muted" id="kicker">Ready to clear</span>
-                              <span class="t-display" id="headline">6.3 GB</span>
-                              <span class="t-sub c-muted" id="detail">Pick a pile below to start</span>
+                              <span class="t-sub c-muted" id="kicker">You can free up</span>
+                              <span class="big" id="headline">6.3 GB</span>
+                              <span class="t-sub c-muted" id="detail">Across 18,240 photos and videos</span>
+                            </div>
+                            <div class="ring" aria-hidden="true">
+                              <svg viewBox="0 0 76 76"><circle class="tr" cx="38" cy="38" r="34.5" pathLength="100"/><circle class="u" cx="38" cy="38" r="34.5" pathLength="100" stroke-dasharray="78 100"/><circle class="rc" cx="38" cy="38" r="34.5" pathLength="100" stroke-dasharray="5 100" stroke-dashoffset="-78"/></svg>
+                              <div class="sweep"></div>
+                              <div class="mid"><span class="pct" id="pct">83%</span><span class="c-muted">full</span></div>
                             </div>
                           </div>
                           <div class="scanbox" id="scanbox" hidden>
                             <div class="pbar"><i id="pbar"></i></div>
                             <div class="steps t-foot"><span class="dots" id="dots"><i></i><i></i><i></i></span><span class="st" id="stage">Reading your library</span><b id="scanpct">0%</b></div>
                           </div>
-                          <div id="storage"><div class="hair"></div><div class="storage"><span class="c-muted">iPhone storage</span><span id="free">22 GB free of 128 GB</span></div></div>
+                          <div class="storage t-foot" id="storage"><span class="c-muted">iPhone storage</span><span id="free">22 GB free of 128 GB</span></div>
                         </div>
 
+                        <button class="memories press" type="button" data-go="deck">
+                          <span class="ph" data-scene="beach:7"></span>
+                          <span class="tx"><span class="k">On this day</span><span class="serif-title" id="mem-title">6 memories</span><span class="k">Swipe left to clear, right to keep</span></span>
+                        </button>
+
+                        <div class="sh"><span>Clean up</span><button type="button" class="sh-act press" id="range-row"><span id="range-title">All time</span><svg aria-hidden="true"><use href="#i-chev"/></svg></button></div>
+                        <div class="i-card flush piles" id="tiles"></div>
+
+                        <div class="sh"><span>Look back</span></div>
                         <div class="i-card flush">
-                          <button class="rowlink press" type="button" id="range-row">
-                            <span class="i-tile"><svg aria-hidden="true"><use href="#i-calendar"/></svg></span>
-                            <span class="tx"><span class="t-body" id="range-title">All time</span><span class="t-sub c-muted" id="range-sub">18,240 photos and videos scanned</span></span>
-                            <span class="trail">Change</span><svg class="chev" aria-hidden="true"><use href="#i-chevr"/></svg>
-                          </button>
-                        </div>
-
-                        <div class="i-card">
-                          <button class="memories press" type="button" data-go="deck">
-                            <span class="tx"><span class="k">ON THIS DAY</span><span class="t-title2" id="mem-title">6 memories</span><span class="t-sub c-muted">Swipe left to clear, right to keep</span></span>
-                            <span class="pstack" aria-hidden="true"><span class="ph" data-scene="beach:7"></span><span class="ph" data-scene="cake:2"></span><span class="ph" data-scene="mountains:4"></span></span>
-                          </button>
-                        </div>
-
-                        <h2 class="sh">Clean up</h2>
-                        <div class="tiles" id="tiles"></div>
-
-                        <h2 class="sh">Look back</h2>
-                        <div class="i-card flush">
-                          <button class="rowlink press" type="button" data-go="deck"><span class="i-tile"><svg aria-hidden="true"><use href="#i-history"/></svg></span><span class="tx"><span class="t-body">Time Machine</span><span class="t-sub c-muted">Swipe through any month or year</span></span><svg class="chev" aria-hidden="true"><use href="#i-chevr"/></svg></button>
+                          <button class="rowlink press" type="button" data-go="deck"><span class="i-tile"><svg aria-hidden="true"><use href="#i-history"/></svg></span><span class="tx"><span class="t-body">Time Machine</span><span class="t-foot c-muted">Swipe through any month or year</span></span><svg class="chev" aria-hidden="true"><use href="#i-chevr"/></svg></button>
                           <div class="rowdiv"></div>
-                          <button class="rowlink press" type="button" data-noop><span class="i-tile"><svg aria-hidden="true"><use href="#i-gift"/></svg></span><span class="tx"><span class="t-body">Your 2026 in photos</span><span class="t-sub c-muted">Your year, wrapped</span></span><svg class="chev" aria-hidden="true"><use href="#i-chevr"/></svg></button>
+                          <button class="rowlink press" type="button" data-noop><span class="i-tile"><svg aria-hidden="true"><use href="#i-sparkle"/></svg></span><span class="tx"><span class="t-body">Your 2026 in photos</span><span class="t-foot c-muted">A short recap you can share</span></span><svg class="chev" aria-hidden="true"><use href="#i-chevr"/></svg></button>
                           <div class="rowdiv"></div>
-                          <button class="rowlink press" type="button" data-noop><span class="i-tile"><svg aria-hidden="true"><use href="#i-person"/></svg></span><span class="tx"><span class="t-body">Selfies</span><span class="t-sub c-muted">Swipe through 248 selfies</span></span><svg class="chev" aria-hidden="true"><use href="#i-chevr"/></svg></button>
+                          <button class="rowlink press" type="button" data-noop><span class="i-tile"><svg aria-hidden="true"><use href="#i-person"/></svg></span><span class="tx"><span class="t-body">Selfies</span><span class="t-foot c-muted">Swipe through 248 selfies</span></span><svg class="chev" aria-hidden="true"><use href="#i-chevr"/></svg></button>
                         </div>
                         <div class="i-card flush">
-                          <button class="rowlink press" type="button" data-scroll="pricing"><span class="i-tile"><svg aria-hidden="true"><use href="#i-sparkle"/></svg></span><span class="tx"><span class="t-body">Roomy Pro</span><span class="t-sub c-muted">20 of 20 free smart picks left today</span></span><span class="trail">See plans</span><svg class="chev" aria-hidden="true"><use href="#i-chevr"/></svg></button>
+                          <button class="rowlink press" type="button" data-scroll="pricing"><span class="i-tile"><svg aria-hidden="true"><use href="#i-plusc"/></svg></span><span class="tx"><span class="t-body">Roomy Pro</span><span class="t-foot c-muted">20 of 20 free smart picks left today</span></span><span class="trail">See plans</span><svg class="chev" aria-hidden="true"><use href="#i-chevr"/></svg></button>
                         </div>
-                        <p class="privacy-foot t-foot"><svg aria-hidden="true"><use href="#i-lockf"/></svg>Everything stays on your iPhone</p>
+                        <p class="privacy-foot t-foot"><svg aria-hidden="true"><use href="#i-lock"/></svg>Everything stays on your iPhone</p>
                       </div>
                     </div>
                   </section>
@@ -232,13 +222,13 @@
           <p class="tag"><span class="n">01</span>Look-alikes</p>
           <h2>Keeps the best shot. Clears the rest.</h2>
           <p>Roomy groups look-alikes and bursts, then picks the sharpest, best-looking shot in each set to keep. Favourites are never touched, and one tap changes what stays.</p>
-          <ul class="facts"><li><svg aria-hidden="true"><use href="#i-check"/></svg>Bursts</li><li><svg aria-hidden="true"><use href="#i-check"/></svg>Similar videos</li><li><svg aria-hidden="true"><use href="#i-check"/></svg>Favourites left alone</li></ul>
+          <ul class="facts"><li>Bursts</li><li>Similar videos</li><li>Favourites left alone</li></ul>
         </div></article>
         <article class="chapter" data-chapter="expired"><div class="inner">
           <p class="tag"><span class="n">02</span>Old screenshots</p>
           <h2>Screenshots that are done, cleared on time.</h2>
           <p>Roomy reads your screenshots on your iPhone and knows when each one has done its job: codes after a day, boarding passes and tickets after two weeks, deliveries after a month and receipts after three.</p>
-          <ul class="facts"><li><svg aria-hidden="true"><use href="#i-check"/></svg>Codes</li><li><svg aria-hidden="true"><use href="#i-check"/></svg>Boarding passes</li><li><svg aria-hidden="true"><use href="#i-check"/></svg>Tickets</li><li><svg aria-hidden="true"><use href="#i-check"/></svg>Receipts</li></ul>
+          <ul class="facts"><li>Codes</li><li>Boarding passes</li><li>Tickets</li><li>Receipts</li></ul>
         </div></article>
         <article class="chapter" data-chapter="blurry"><div class="inner">
           <p class="tag"><span class="n">03</span>Blurry and dark</p>
@@ -365,7 +355,6 @@
   <!-- Closing -->
   <section class="closing" aria-labelledby="final-title">
     <div class="wrap">
-      <svg class="bigmark" id="bigmark" viewBox="0 0 1024 1024" aria-hidden="true"><path d="M523 260H395a135 135 0 0 0-135 135v235a135 135 0 0 0 135 135h235a135 135 0 0 0 135-135V522" pathLength="1100" stroke-linejoin="round"/><circle cx="523" cy="351" r="27" style="--i:0"/><circle cx="589" cy="364" r="27" style="--i:1"/><circle cx="645" cy="402" r="27" style="--i:2"/><circle cx="682" cy="458" r="27" style="--i:3"/><circle cx="694" cy="522" r="27" style="--i:4"/></svg>
       <h2 id="final-title">Make <em>room.</em></h2>
       <p>Roomy is coming soon to the App Store for iPhone and iPad.</p>
       <div class="cta"><button class="btn btn-primary store" type="button" data-store><svg aria-hidden="true"><use href="#i-download"/></svg><span>App Store</span><span class="soon">Coming soon</span></button></div>

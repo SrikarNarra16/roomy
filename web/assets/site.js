@@ -85,12 +85,38 @@
   }, { rootMargin: '0px 0px -8% 0px', threshold: 0.12 });
   for (const el of $$('[data-reveal]')) revealer.observe(el);
 
-  /* ---------- Closing mark draws itself ---------- */
-  const mark = $('#bigmark');
-  if (mark) {
-    const io = new IntersectionObserver(([en]) => { if (en.isIntersecting) { mark.classList.add('drawn'); io.disconnect() } }, { threshold: 0.5 });
-    io.observe(mark);
-  }
+  /* ---------- Light and dark ----------
+     Follows the phone or computer until someone picks one. The pick is kept on this device only. */
+  const root = document.documentElement;
+  const sysDark = matchMedia('(prefers-color-scheme: dark)');
+  const effective = () => root.dataset.theme || (sysDark.matches ? 'dark' : 'light');
+  const metas = $$('meta[name="theme-color"]');
+  const syncTheme = () => {
+    const t = effective();
+    for (const b of $$('[data-theme-toggle]')) {
+      b.setAttribute('aria-label', t === 'dark' ? 'Use light theme' : 'Use dark theme');
+    }
+    // With a manual pick, both theme-color tags show the picked colour so the browser bar matches.
+    if (root.dataset.theme) for (const m of metas) m.content = t === 'dark' ? '#0B0B0C' : '#F6F6F3';
+  };
+  for (const b of $$('[data-theme-toggle]')) b.addEventListener('click', () => {
+    const next = effective() === 'dark' ? 'light' : 'dark';
+    const apply = () => {
+      if (next === (sysDark.matches ? 'dark' : 'light')) {
+        delete root.dataset.theme;
+        try { localStorage.removeItem('roomy-theme') } catch (e) {}
+        metas.forEach((m, i) => { m.content = i ? '#0B0B0C' : '#F6F6F3' });
+      } else {
+        root.dataset.theme = next;
+        try { localStorage.setItem('roomy-theme', next) } catch (e) {}
+      }
+      syncTheme();
+    };
+    // A soft cross-fade where the browser supports it; an instant switch everywhere else.
+    if (document.startViewTransition && !still()) document.startViewTransition(apply); else apply();
+  });
+  sysDark.addEventListener('change', syncTheme);
+  syncTheme();
 
   /* ---------- Feature index with live previews ---------- */
   const idx = $('#idx'), preview = $('#preview');

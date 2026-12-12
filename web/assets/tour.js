@@ -329,48 +329,65 @@
      ====================================================================== */
   const tilesEl = $('#tiles');
   const heroCard = $('#hero-card');
-  const statHTML = p => {
-    const r = remain(p);
-    if (!r.count) return `<span class="allclear">${icon('checkc')}All clear</span>`;
-    return `<span>${plural(r.count, ...p.def.unit)}</span>&nbsp;&nbsp;<b>${p.def.shrink ? 'save ' : ''}${fmt(saving(p))}</b>`;
+  // A cover for each pile: one of its own photos, as in the app.
+  const cover = p => {
+    const it = p.def.id === 'lookalikes' ? p.groups[0]?.items[p.groups[0].best] : p.items[0];
+    if (!it) return icon(p.def.icon);
+    return `<span class="ph${it.fx ? ' ' + it.fx : ''}">${it.shot ? shot(it.shot, it.seed) : scene(it.k, it.seed, it.v || 0)}</span>`;
+  };
+  const statText = (p, k = 1) => {
+    const n = plural(Math.round(remain(p).count * k), ...p.def.unit);
+    if (!p.def.shrink) return n;
+    return p.def.id === 'live' ? `${n} to make still` : `${n} to shrink`;
   };
   const renderTiles = (loading = new Set()) => {
-    tilesEl.innerHTML = S.piles.map(p => {
+    tilesEl.innerHTML = S.piles.map((p, i) => {
       const busy = loading.has(p.def.id);
-      return `<button type="button" class="tile press${busy ? ' loading' : ''}" data-go="${p.def.id}" data-pile="${p.def.id}"${busy ? ' aria-disabled="true"' : ''}>
-        <span class="tl"><span class="i-tile">${icon(p.def.icon)}</span>${busy ? '<span class="spin" aria-hidden="true"></span>' : ''}</span>
-        <span class="t-head">${p.def.title}</span>
-        <span class="stat">${busy ? '<i class="skel"></i>' : statHTML(p)}</span>
+      return `${i ? '<div class="rowdiv pile-div"></div>' : ''}<button type="button" class="pile press${busy ? ' loading' : ''}" data-go="${p.def.id}" data-pile="${p.def.id}"${busy ? ' aria-disabled="true"' : ''}>
+        <span class="cov">${cover(p)}</span>
+        <span class="tx"><span class="t-body nm">${p.def.title}</span><span class="t-foot c-muted meta">${busy ? '<span class="spin" aria-hidden="true"></span>Checking…' : ''}</span></span>
+        <span class="t-sub amt"></span>
+        ${icon('chevr', 'chev')}
       </button>`;
     }).join('');
+    for (const p of S.piles) if (!loading.has(p.def.id)) paint(p);
+  };
+  const rowOf = p => $(`[data-pile="${p.def.id}"]`, tilesEl);
+  const paint = p => {
+    const t = rowOf(p);
+    if (!t) return;
+    const r = remain(p);
+    t.classList.toggle('empty', !r.count);
+    t.querySelector('.cov').innerHTML = cover(p);
+    if (!r.count) {
+      t.querySelector('.meta').innerHTML = `<span class="allclear">${icon('check')}All clear</span>`;
+      t.querySelector('.amt').textContent = '';
+      return;
+    }
+    t.querySelector('.meta').textContent = statText(p);
+    t.querySelector('.amt').textContent = fmt(saving(p));
   };
   const setTile = (p, roll) => {
-    const t = $(`[data-pile="${p.def.id}"]`, tilesEl);
+    const t = rowOf(p);
     if (!t) return;
     t.classList.remove('loading');
     t.removeAttribute('aria-disabled');
-    t.querySelector('.spin')?.remove();
-    const stat = t.querySelector('.stat');
     const r = remain(p), save = saving(p);
-    if (!roll || !r.count) { stat.innerHTML = statHTML(p); return }
+    if (!roll || !r.count) { paint(p); return }
+    t.querySelector('.cov').innerHTML = cover(p);
     tween(0, 1, 700, k => {
-      stat.innerHTML = `<span>${plural(Math.round(r.count * k), ...p.def.unit)}</span>&nbsp;&nbsp;<b>${p.def.shrink ? 'save ' : ''}${fmt(Math.max(1e6, save * k))}</b>`;
-    }).then(() => { stat.innerHTML = statHTML(p) });
+      t.querySelector('.meta').textContent = statText(p, k);
+      t.querySelector('.amt').textContent = fmt(Math.max(1e6, save * k));
+    }).then(() => paint(p));
   };
 
   const ring = { u: $('.ring .u'), rc: $('.ring .rc') };
-  const halo = { used: document.querySelector('.halo .used'), room: document.querySelector('.halo .room') };
   const drawRings = () => {
     const used = USED / TOTAL * 100, room = Math.min(used, reclaimable() / TOTAL * 100);
     const solid = Math.max(0, used - room);
     ring.u.setAttribute('stroke-dasharray', `${solid.toFixed(2)} 100`);
     ring.rc.setAttribute('stroke-dasharray', `${room.toFixed(2)} 100`);
     ring.rc.setAttribute('stroke-dashoffset', `${(-solid).toFixed(2)}`);
-    if (halo.used) {
-      halo.used.setAttribute('stroke-dasharray', `${solid.toFixed(2)} 100`);
-      halo.room.setAttribute('stroke-dasharray', `${room.toFixed(2)} 100`);
-      halo.room.setAttribute('stroke-dashoffset', `${(-solid).toFixed(2)}`);
-    }
   };
   const words = { kicker: $('#kicker'), headline: $('#headline'), detail: $('#detail'), free: $('#free'), pct: $('#pct') };
   const readout = document.getElementById('readout'), readoutBar = document.getElementById('readout-bar');
@@ -382,10 +399,10 @@
     if (rec < 1e6) {
       words.kicker.textContent = 'Your library is';
       words.headline.textContent = 'All tidy';
-      words.detail.textContent = 'Nothing to clear right now';
+      words.detail.textContent = `${num(S.scanned)} photos and videos checked`;
     } else {
-      words.kicker.textContent = 'Ready to clear';
-      words.detail.textContent = 'Pick a pile below to start';
+      words.kicker.textContent = 'You can free up';
+      words.detail.textContent = `Across ${num(S.scanned)} photos and videos`;
       const prev = parseFloat(words.headline.dataset.b || '0');
       if (roll) tween(prev, rec, 800, b => { words.headline.textContent = fmt(Math.max(b, 1e6)) });
       else words.headline.textContent = fmt(rec);
@@ -396,7 +413,6 @@
     setReadout(rec < 1e6 ? 'The sample library is all tidy.' : `<b>${fmt(rec)}</b> ready to clear in the sample library`, 1);
     const range = RANGES.find(x => x[0] === S.range);
     $('#range-title').textContent = range[1];
-    $('#range-sub').textContent = `${num(S.scanned)} photos and videos scanned`;
     const m = S.memories.length;
     $('#mem-title').textContent = m ? plural(m, 'memory', 'memories') : 'All caught up';
   };
@@ -416,7 +432,6 @@
     dots.forEach((d, i) => { d.className = i < step ? 'on' : i === step ? 'now' : '' });
     if (stageEl.textContent !== STAGES[step]) stageEl.textContent = STAGES[step];
     scanPct.textContent = `${Math.round(pct * 100)}%`;
-    $('#range-sub').textContent = `${num(S.scanned * pct)} photos and videos scanned`;
     setReadout(`Scanning the sample library · <b>${Math.round(pct * 100)}%</b>`, pct);
     for (const id of [...loading]) if (pct >= DONE_AT[id]) { loading.delete(id); setTile(pileById(id), true) }
   };
@@ -443,7 +458,6 @@
     words.detail.hidden = true;
     ring.u.setAttribute('stroke-dasharray', `${(USED / TOTAL * 100).toFixed(2)} 100`);
     ring.rc.setAttribute('stroke-dasharray', '0 100');
-    if (halo.used) { halo.used.setAttribute('stroke-dasharray', '0 100'); halo.room.setAttribute('stroke-dasharray', '0 100') }
     scanFrame(0, loading);
     return loading;
   };
@@ -474,7 +488,7 @@
     const on = picker.querySelector('[aria-current="true"]');
     if (on) picker.scrollTo({ left: on.offsetLeft - picker.clientWidth / 2 + on.offsetWidth / 2, behavior: still() ? 'auto' : 'smooth' });
   };
-  const originOf = id => id === 'deck' ? $('.memories', home)?.parentElement : $(`[data-pile="${id}"]`, tilesEl);
+  const originOf = id => id === 'deck' ? $('.memories', home) : $(`[data-pile="${id}"]`, tilesEl);
   const rectIn = node => {
     let t = 0, l = 0, n = node;
     while (n && n !== homeScroll) { t += n.offsetTop; l += n.offsetLeft; n = n.offsetParent }
@@ -506,7 +520,7 @@
     current = id;
     updatePicker();
     if (still() || !r) return;
-    const a = v.animate([{ clipPath: insetOf(r) }, { clipPath: FULL }], { duration: 620, easing: ease('entrance') });
+    const a = v.animate([{ clipPath: insetOf(r, id === 'deck' ? 16 : 10) }, { clipPath: FULL }], { duration: 620, easing: ease('entrance') });
     v.animate([{ opacity: .35 }, { opacity: 1 }], { duration: 240, easing: 'ease-out' });
     await a.finished.catch(() => {});
   };
@@ -524,7 +538,7 @@
       const r = rectIn(from);
       const visible = r.t + r.h > 60 && r.t < H - 20;
       const a = visible
-        ? v.animate([{ clipPath: FULL, opacity: 1 }, { clipPath: insetOf(r), opacity: .2 }], { duration: 440, easing: ease('snappy'), fill: 'forwards' })
+        ? v.animate([{ clipPath: FULL, opacity: 1 }, { clipPath: insetOf(r, id === 'deck' ? 16 : 10), opacity: .2 }], { duration: 440, easing: ease('snappy'), fill: 'forwards' })
         : v.animate([{ transform: 'none' }, { transform: `translateX(${W}px)` }], { duration: 380, easing: ease('entrance'), fill: 'forwards' });
       await a.finished.catch(() => {});
     }
@@ -745,11 +759,11 @@
         <div class="controls">
           <button class="rb sm undo press" type="button" data-act="undo" aria-label="Undo">${icon('undo')}</button>
           <button class="rb press" type="button" data-act="del" aria-label="Delete">${icon('x')}</button>
-          <button class="rb sm fav press" type="button" data-act="fav" aria-label="Favourite">${icon('heartf')}</button>
+          <button class="rb sm fav press" type="button" data-act="fav" aria-label="Favourite">${icon('heart')}</button>
           <button class="rb keep press" type="button" data-act="keep" aria-label="Keep">${icon('check')}</button>
         </div>
         <button class="ibtn review press" type="button" data-review tabindex="-1">Review</button>
-        <div class="deck-end" hidden><span class="i-tile">${icon('check')}</span><span class="t-title2">That's the whole deck</span><span class="t-sub c-muted" data-endtext></span></div>
+        <div class="deck-end" hidden><span class="i-tile">${icon('check')}</span><span class="serif-title">That's the whole deck</span><span class="t-sub c-muted" data-endtext></span></div>
       </div>
     </section>`);
     const deck = v.querySelector('.deck'), cards = v.querySelector('.cards'), end = v.querySelector('.deck-end');
@@ -964,7 +978,7 @@
 
   const doneSheet = sheet('', `<span class="grab"></span><div class="done">
       <span class="sp"></span>
-      <div class="done-ring"><svg class="r" viewBox="0 0 128 128"><circle class="tr" cx="64" cy="64" r="59.2"/><circle class="pr" cx="64" cy="64" r="59.2"/></svg><span class="tk">${icon('check')}</span></div>
+      <div class="done-ring"><svg class="r" viewBox="0 0 128 128"><circle class="tr" cx="64" cy="64" r="62"/><circle class="pr" cx="64" cy="64" r="62"/></svg><span class="tk">${icon('check')}</span></div>
       <span class="t-head c-muted">You made</span>
       <span class="amount" data-amount>0 MB</span>
       <span class="t-body c-muted" data-what></span>
@@ -972,14 +986,6 @@
       <span class="sp"></span>
       <button class="ibtn press" type="button" data-done>Done</button>
     </div>`);
-  const doneRing = doneSheet.w.querySelector('.done-ring');
-  for (let i = 0; i < 18; i++) {
-    const c = document.createElement('i');
-    c.className = 'cf';
-    const big = i % 2 === 0;
-    c.style.cssText = `width:${big ? 8 : 6}px;height:${big ? 3 : 6}px;margin:${big ? -1.5 : -3}px 0 0 ${big ? -4 : -3}px;background:${['var(--mint)', 'var(--accent)', 'color-mix(in srgb, var(--mint) 50%, transparent)', 'color-mix(in srgb, var(--ink) 25%, transparent)'][i % 4]}`;
-    doneRing.append(c);
-  }
   let donePreview = false;
   const preview = () => { const s = selected(pileById('lookalikes')); return { bytes: s.bytes, count: s.count, verb: 'clearing', noun: ['item', 'items'], preview: true } };
   const openDone = async ({ bytes, count, verb, noun, preview: pv }) => {
@@ -989,24 +995,16 @@
     w.querySelector('[data-what]').textContent = `of room by ${verb} ${plural(count, ...noun)}`;
     w.querySelector('[data-total]').textContent = fmt(pv ? S.total + bytes : S.total);
     const amount = w.querySelector('[data-amount]');
-    const pr = w.querySelector('.pr'), tk = w.querySelector('.tk'), cf = [...w.querySelectorAll('.cf')];
+    const pr = w.querySelector('.pr'), tk = w.querySelector('.tk');
     w.getAnimations({ subtree: true }).forEach(a => a.cancel());
     amount.textContent = fmt(0);
-    pr.style.strokeDashoffset = 371.7;
+    pr.style.strokeDashoffset = 389.6;
     tk.style.opacity = 0;
     await openSheet(doneSheet, true);
     w.querySelector('[data-done]').focus({ preventScroll: true });
     if (still()) { pr.style.strokeDashoffset = 0; tk.style.opacity = 1; tk.style.transform = 'none'; amount.textContent = fmt(bytes); return }
-    pr.animate([{ strokeDashoffset: 371.7 }, { strokeDashoffset: 0 }], { duration: 700, easing: 'ease-in-out', fill: 'forwards' });
+    pr.animate([{ strokeDashoffset: 389.6 }, { strokeDashoffset: 0 }], { duration: 700, easing: 'ease-in-out', fill: 'forwards' });
     tk.animate([{ opacity: 0, transform: 'scale(.3)' }, { opacity: 1, transform: 'none' }], { duration: 630, delay: 600, easing: ease('land'), fill: 'forwards' });
-    cf.forEach((c, i) => {
-      const a = (i * 20) * Math.PI / 180, d = i % 2 ? 96 : 120;
-      c.animate([
-        { opacity: 1, transform: 'translate(0,0) rotate(0) scale(.4)' },
-        { opacity: 1, transform: `translate(${Math.cos(a) * d * .8}px, ${Math.sin(a) * d * .8}px) rotate(${i * 40}deg) scale(1)`, offset: .7 },
-        { opacity: 0, transform: `translate(${Math.cos(a) * d}px, ${Math.sin(a) * d}px) rotate(${i * 40 + 60}deg) scale(1)` },
-      ], { duration: 900, delay: 650, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'both' });
-    });
     setTimeout(() => haptic([10, 60, 18]), 650);
     tween(0, bytes, 900, b => { amount.textContent = fmt(Math.max(b, Math.min(bytes, 1e6))) });
   };
@@ -1014,7 +1012,7 @@
     await closeSheet(doneSheet);
     goTo('home');
     if (!donePreview) setTimeout(() => {
-      const t = $$('.tile', tilesEl).find(x => x.querySelector('.allclear'));
+      const t = $$('.pile', tilesEl).find(x => x.classList.contains('empty'));
       t?.classList.add('hint');
       setTimeout(() => t?.classList.remove('hint'), 3400);
     }, 500);

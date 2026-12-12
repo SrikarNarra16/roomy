@@ -42,6 +42,30 @@ At the top of `assets/site.js`:
   support page says the email goes live with the App Store listing. Once set, a
   "Email support" button appears.
 
+## Look, light and dark
+
+The site follows the app's design (`ios/Shared/Theme.swift`, summarised in
+`docs/02-brand.md`): black text on warm off-white, the reverse in dark; the
+New York serif for headlines and the Roomy name, the system font for the rest;
+thin outlines instead of shadows; black main buttons; and mint only for space
+you can free, progress and selection. The colours are CSS variables at the top
+of `assets/site.css`, one set for light and one for dark.
+
+The page follows the visitor's light or dark setting. The sun and moon button
+in the header switches it by hand; that choice is kept in the browser on that
+device only (`localStorage`, key `roomy-theme`).
+
+## Going back to the previous design
+
+The site before this redesign is saved on the `pre-redesign-web` branch. To put
+it back, run this from the repository root and commit:
+
+```sh
+git fetch origin && git checkout origin/pre-redesign-web -- web && git commit -m "Go back to the previous website design"
+```
+
+That only touches `web/`, so the app is not affected.
+
 ## The phone preview
 
 The phone on the landing page is a small working copy of the app, drawn in HTML at
